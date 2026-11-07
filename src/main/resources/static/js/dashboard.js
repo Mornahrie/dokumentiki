@@ -10,6 +10,10 @@ async function showDashboard() {
 
     try {
         var resp = await fetch('/api/analytics/discipline', { headers: { 'Authorization': 'Bearer ' + token } });
+        if (!resp.ok) {
+            var err = await resp.json().catch(function () { return {}; });
+            throw new Error(err.error || 'Ошибка загрузки аналитики (HTTP ' + resp.status + ')');
+        }
         var data = await resp.json();
 
         document.getElementById('dashboardScope').textContent =
@@ -37,7 +41,10 @@ async function showDashboard() {
         } else {
             document.getElementById('employeesTableContainer').style.display = 'none';
         }
-    } catch (e) { alert('Ошибка: ' + e.message); }
+    } catch (e) {
+        // Заменили alert() на модальное уведомление
+        showAlert('Ошибка', 'Не удалось загрузить аналитику:\n' + e.message, 'error');
+    }
 }
 
 function renderCharts(onTimePercent, overduePercent, monthlyStats) {

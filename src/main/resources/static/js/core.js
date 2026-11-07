@@ -11,7 +11,6 @@ var STATUS_MAP = {
     'REVISION':    'Пересмотр',
     'COMPLETED':   'Выполнен',
     'ARCHIVED':    'В архиве',
-    // устаревшие / защитные значения
     'REJECTED':    'Отклонён',
     'PENDING':     'Не прочитано'
 };
@@ -57,19 +56,19 @@ var REF_TYPES = [
 ];
 
 var ALL_DOC_COLUMNS = [
-    { key: 'createdAt',          label: 'Дата',              fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true },
-    { key: 'registrationNumber', label: 'Рег. номер',        fmt: v => v || '—', defaultVisible: true },
-    { key: 'title',              label: 'Название',          defaultVisible: true },
-    { key: 'status',             label: 'Статус',            fmt: v => STATUS_MAP[v] || v || '—', defaultVisible: true },
-    { key: 'authorName',         label: 'Автор',             defaultVisible: true },
-    { key: 'completedAt',        label: 'Дата завершения',   fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true }
+    { key: 'createdAt',          label: 'Дата',            fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true },
+    { key: 'registrationNumber', label: 'Рег. номер',      fmt: v => v || '—', defaultVisible: true },
+    { key: 'title',              label: 'Название',        defaultVisible: true },
+    { key: 'status',             label: 'Статус',          fmt: v => STATUS_MAP[v] || v || '—', defaultVisible: true },
+    { key: 'authorName',         label: 'Автор',           defaultVisible: true },
+    { key: 'completedAt',        label: 'Дата завершения', fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true }
 ];
 
 var ALL_TASK_COLUMNS = [
-    { key: 'title',       label: 'Содержание',     defaultVisible: true },
-    { key: 'routeStatus', label: 'Статус задачи',  fmt: v => ROUTE_STATUS_MAP[v] || v || '—', defaultVisible: true },
-    { key: 'deadline',    label: 'Срок',           fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true },
-    { key: 'authorName',  label: 'Отправитель',    defaultVisible: true }
+    { key: 'title',       label: 'Содержание',    defaultVisible: true },
+    { key: 'routeStatus', label: 'Статус задачи', fmt: v => ROUTE_STATUS_MAP[v] || v || '—', defaultVisible: true },
+    { key: 'deadline',    label: 'Срок',          fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true },
+    { key: 'authorName',  label: 'Отправитель',   defaultVisible: true }
 ];
 
 var currentSection = null;
@@ -78,7 +77,7 @@ var currentRefType = 'departments';
 
 var currentPermissionUserId = null;
 var currentPositionId       = null;
-var currentPermissionMode   = 'users';   // 'users' | 'positions'
+var currentPermissionMode   = 'users';
 
 var activeFilters = {};
 var sortConfig = { key: null, direction: 'asc' };
@@ -160,34 +159,126 @@ document.addEventListener('DOMContentLoaded', async function () {
     });
 });
 
-function showAlert(title, message) {
-    var titleEl = document.getElementById('alertTitle');
-    var msgEl = document.getElementById('alertMessage');
-    var modal = document.getElementById('alertModal');
-    if (titleEl && msgEl && modal) {
-        titleEl.textContent = title;
-        msgEl.textContent = message;
-        modal.classList.add('open');
-    } else {
-        console.log(title + ': ' + message);
-    }
+/* ================================================================
+ * МОДАЛЬНЫЕ УВЕДОМЛЕНИЯ И ПОДТВЕРЖДЕНИЯ
+ * (замена нативных alert() / confirm())
+ * ================================================================ */
+
+var ALERT_TYPE_CONFIG = {
+    success: { icon: '✓', color: '#166534', bg: '#dcfce7', border: '#86efac', btnLabel: 'Понятно' },
+    error:   { icon: '✕', color: '#991b1b', bg: '#fee2e2', border: '#fca5a5', btnLabel: 'Закрыть'  },
+    warning: { icon: '!', color: '#854d0e', bg: '#fef08a', border: '#fde047', btnLabel: 'Понятно' },
+    info:    { icon: 'i', color: '#0369a1', bg: '#e0f2fe', border: '#7dd3fc', btnLabel: 'ОК'      }
+};
+
+function detectAlertType(title) {
+    var t = String(title || '').toLowerCase();
+    if (t.indexOf('ошибк') !== -1 || t.indexOf('неудач') !== -1 || t.indexOf('провал') !== -1) return 'error';
+    if (t.indexOf('успех') !== -1 || t.indexOf('готово') !== -1 ||
+        t.indexOf('сохранён') !== -1 || t.indexOf('сохранен') !== -1) return 'success';
+    if (t.indexOf('вниман') !== -1) return 'warning';
+    return 'info';
 }
 
-function showConfirm(title, message, onConfirm) {
-    var titleEl = document.getElementById('confirmTitle');
-    var msgEl = document.getElementById('confirmMessage');
-    var btn = document.getElementById('btnConfirmAction');
-    var modal = document.getElementById('confirmModal');
+/**
+ * Красивое модальное уведомление вместо alert().
+ * @param {string} title    - заголовок
+ * @param {string} message  - текст (поддерживает \n)
+ * @param {string} [type]   - 'info' | 'success' | 'error' | 'warning'
+ *                            (если не указан — определяется по заголовку)
+ */
+function showAlert(title, message, type) {
+    var modal    = document.getElementById('alertModal');
+    var titleEl  = document.getElementById('alertTitle');
+    var msgEl    = document.getElementById('alertMessage');
+    var iconEl   = document.getElementById('alertIcon');
+    var btnEl    = document.getElementById('alertOkBtn');
+    var contentEl= modal ? modal.querySelector('.custom-modal-content') : null;
 
-    if (titleEl && msgEl && btn && modal) {
-        titleEl.textContent = title;
-        msgEl.textContent = message;
-
-        btn.onclick = function() {
-            modal.classList.remove('open');
-            onConfirm();
-        };
-
-        modal.classList.add('open');
+    if (!modal || !titleEl || !msgEl) {
+        console.warn('[showAlert] Модальное окно не найдено. ' + title + ': ' + message);
+        return;
     }
+
+    if (!type) type = detectAlertType(title);
+    var cfg = ALERT_TYPE_CONFIG[type] || ALERT_TYPE_CONFIG.info;
+
+    titleEl.textContent = title || 'Уведомление';
+    msgEl.textContent   = message || '';
+    msgEl.style.whiteSpace = 'pre-line';
+
+    if (iconEl) {
+        iconEl.textContent      = cfg.icon;
+        iconEl.style.background = cfg.bg;
+        iconEl.style.color      = cfg.color;
+        iconEl.style.border     = '2px solid ' + cfg.border;
+        iconEl.style.display    = 'flex';
+    }
+    if (btnEl) {
+        btnEl.textContent       = cfg.btnLabel;
+        btnEl.style.background  = cfg.color;
+        btnEl.style.borderColor = cfg.color;
+        btnEl.style.color       = '#ffffff';
+    }
+    if (contentEl) {
+        contentEl.style.borderTop = '4px solid ' + cfg.color;
+    }
+
+    modal.classList.add('open');
+}
+
+function closeAlert() {
+    var modal = document.getElementById('alertModal');
+    if (modal) modal.classList.remove('open');
+}
+
+/**
+ * Красивое модальное подтверждение вместо confirm().
+ * @param {string}   title
+ * @param {string}   message
+ * @param {Function} onConfirm    - вызывается после подтверждения (может быть async)
+ * @param {Object}   [opts]       - { confirmLabel, cancelLabel, danger }
+ */
+function showConfirm(title, message, onConfirm, opts) {
+    opts = opts || {};
+    var modal     = document.getElementById('confirmModal');
+    if (!modal) {
+        console.warn('[showConfirm] Модальное окно подтверждения не найдено');
+        return;
+    }
+    var titleEl   = document.getElementById('confirmTitle');
+    var msgEl     = document.getElementById('confirmMessage');
+    var okBtn     = document.getElementById('btnConfirmAction');
+    var cancelBtn = document.getElementById('btnConfirmCancel');
+
+    if (titleEl) titleEl.textContent = title || 'Подтверждение';
+    if (msgEl) {
+        msgEl.textContent = message || 'Вы уверены?';
+        msgEl.style.whiteSpace = 'pre-line';
+    }
+
+    var isDanger = opts.danger !== false;
+    if (okBtn) {
+        okBtn.textContent       = opts.confirmLabel || 'Да';
+        okBtn.style.background  = isDanger ? '#b00020' : 'var(--magenta)';
+        okBtn.style.borderColor = isDanger ? '#b00020' : 'var(--magenta)';
+        okBtn.onclick = function () {
+            modal.classList.remove('open');
+            if (!onConfirm) return;
+            try {
+                var res = onConfirm();
+                if (res && typeof res.catch === 'function') {
+                    res.catch(function (e) { console.error('[showConfirm] ошибка в onConfirm:', e); });
+                }
+            } catch (e) {
+                console.error('[showConfirm] ошибка в onConfirm:', e);
+            }
+        };
+    }
+    if (cancelBtn) {
+        cancelBtn.textContent = opts.cancelLabel || 'Отмена';
+        cancelBtn.onclick = function () { modal.classList.remove('open'); };
+    }
+
+    modal.classList.add('open');
 }

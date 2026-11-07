@@ -1,8 +1,43 @@
 var hideDrafts = false;
 
+/* =========================================================
+ * Настройки колонок (порядок + ширины) в localStorage
+ * ========================================================= */
 var tableColumnOrders = {};
 var columnWidths = {};
+var _suppressNextClick = false;
 
+function loadTableSettings() {
+    try {
+        var o = localStorage.getItem('tableColumnOrders');
+        if (o) {
+            var parsed = JSON.parse(o);
+            if (parsed && typeof parsed === 'object') tableColumnOrders = parsed;
+        }
+        var w = localStorage.getItem('columnWidths');
+        if (w) {
+            var parsedW = JSON.parse(w);
+            if (parsedW && typeof parsedW === 'object') columnWidths = parsedW;
+        }
+    } catch (e) {
+        console.warn('Не удалось загрузить настройки таблицы:', e);
+    }
+}
+
+function saveTableSettings() {
+    try {
+        localStorage.setItem('tableColumnOrders', JSON.stringify(tableColumnOrders));
+        localStorage.setItem('columnWidths', JSON.stringify(columnWidths));
+    } catch (e) {
+        console.warn('Не удалось сохранить настройки таблицы:', e);
+    }
+}
+
+loadTableSettings();
+
+/* =========================================================
+ * Сайдбар
+ * ========================================================= */
 function toggleDraftsVisibility() {
     hideDrafts = document.getElementById('hideDraftsToggle').checked;
     applySearch();
@@ -134,21 +169,24 @@ async function handleGlobalSearch(e) {
     }
 }
 
+/* =========================================================
+ * Рендер основной таблицы
+ * ========================================================= */
 function renderTable(containerId, data, columns, isClickable, extraActions) {
     var container = document.getElementById(containerId);
     var sectionKey = currentSection ? (currentSection.type + ':' + currentSection.code) : 'default';
 
     if (!tableColumnOrders[sectionKey]) {
-        tableColumnOrders[sectionKey] = columns.map(function(c) { return c.key; });
+        tableColumnOrders[sectionKey] = columns.map(function (c) { return c.key; });
     } else {
-        columns.forEach(function(c) {
+        columns.forEach(function (c) {
             if (tableColumnOrders[sectionKey].indexOf(c.key) === -1) {
                 tableColumnOrders[sectionKey].push(c.key);
             }
         });
     }
 
-    var orderedCols = columns.slice().sort(function(a, b) {
+    var orderedCols = columns.slice().sort(function (a, b) {
         return tableColumnOrders[sectionKey].indexOf(a.key) - tableColumnOrders[sectionKey].indexOf(b.key);
     });
 
@@ -204,107 +242,203 @@ function renderTable(containerId, data, columns, isClickable, extraActions) {
     container.innerHTML = html;
     renderColumnToggles(columns);
 
+    var tableEl = container.querySelector('table');
+    if (tableEl) {
+        makeTableResizableAndReorderable(tableEl);
+    }
 }
 
-function makeTableResizableAndReorderable(table) {
+/* =========================================================
+ * РЕСАЙЗ + ПЕРЕТАСКИВАНИЕ (Ручные mouse-события)
+ * ========================================================= */
+function makeTableResizableAndReorderable(table, customSectionKey) {
     if (!table) return;
-    var sectionKey = currentSection ? (currentSection.type + ':' + currentSection.code) : 'default';
-    var ths = table.querySelectorAll('thead th');
+    var sectionKey = customSectionKey || (currentSection ? (currentSection.type + ':' + currentSection.code) : 'default');
+    var ths = Array.from(table.querySelectorAll('thead th'));
+    var tbodyRows = Array.from(table.querySelectorAll('tbody tr'));
 
-    ths.forEach(function(th, index) {
+    ths.forEach(function (th) {
         if (th.classList.contains('actions-header')) return;
+
+        var key = th.getAttribute('data-key');
+        var isCustom = !key;
+        if (isCustom) {
+            var idx = th.cellIndex;
+            key = '_col_' + idx;
+            th.setAttribute('data-key', key);
+        }
+
+        /* ---------- Применяем сохранённую ширину ---------- */
+        var savedWidth = columnWidths[sectionKey] && columnWidths[sectionKey][key];
+        if (savedWidth) {
+            th.style.width = savedWidth + 'px';
+            th.style.minWidth = savedWidth + 'px';
+            th.style.maxWidth = savedWidth + 'px';
+            var thIdx = th.cellIndex;
+            tbodyRows.forEach(function (tr) {
+                var td = tr.cells[thIdx];
+                if (td) {
+                    td.style.width = savedWidth + 'px';
+                    td.style.minWidth = savedWidth + 'px';
+                    td.style.maxWidth = savedWidth + 'px';
+                }
+            });
+        }
+
+        /* ---------- RESIZER ---------- */
         var resizer = document.createElement('div');
-        resizer.classList.add('resizer');
+        resizer.className = 'resizer';
         th.appendChild(resizer);
 
-        resizer.addEventListener('mousedown', function(e) {
+        resizer.addEventListener('mousedown', function (e) {
+            if (e.button !== 0) return;
             e.stopPropagation();
             e.preventDefault();
+
             var startX = e.pageX;
             var startWidth = th.offsetWidth;
+            var thIdx = th.cellIndex;
+
+            document.body.classList.add('col-resizing');
 
             function onMouseMove(ev) {
                 var newWidth = startWidth + (ev.pageX - startX);
-                if (newWidth > 50) { // Минимальная ширина
-                    th.style.width = newWidth + 'px';
-                    th.style.minWidth = newWidth + 'px';
+                if (newWidth < 50) newWidth = 50;
 
-                    var trs = table.querySelectorAll('tbody tr');
-                    trs.forEach(function(tr) {
-                        if (tr.children[index]) {
-                            tr.children[index].style.width = newWidth + 'px';
-                            tr.children[index].style.minWidth = newWidth + 'px';
-                        }
-                    });
-                }
+                th.style.width = newWidth + 'px';
+                th.style.minWidth = newWidth + 'px';
+                th.style.maxWidth = newWidth + 'px';
+
+                tbodyRows.forEach(function (tr) {
+                    var td = tr.cells[thIdx];
+                    if (td) {
+                        td.style.width = newWidth + 'px';
+                        td.style.minWidth = newWidth + 'px';
+                        td.style.maxWidth = newWidth + 'px';
+                    }
+                });
             }
 
             function onMouseUp() {
                 document.removeEventListener('mousemove', onMouseMove);
                 document.removeEventListener('mouseup', onMouseUp);
+                document.body.classList.remove('col-resizing');
+
                 if (!columnWidths[sectionKey]) columnWidths[sectionKey] = {};
-                var key = th.getAttribute('data-key');
-                if (key) {
-                    columnWidths[sectionKey][key] = th.offsetWidth;
-                }
+                columnWidths[sectionKey][key] = th.offsetWidth;
+                saveTableSettings();
             }
 
             document.addEventListener('mousemove', onMouseMove);
             document.addEventListener('mouseup', onMouseUp);
         });
 
-        th.setAttribute('draggable', 'true');
+        if (isCustom) return;
 
-        th.addEventListener('dragstart', function(e) {
-            if (e.target.classList.contains('resizer') || e.target.classList.contains('filter-icon') || e.target.classList.contains('sort-icon')) {
-                e.preventDefault();
-                return;
+        th.addEventListener('mousedown', function (e) {
+            if (e.button !== 0) return;
+            if (e.target.closest('.resizer, .filter-icon, .sort-icon')) return;
+            if (!tableColumnOrders[sectionKey]) return;
+
+            var startX = e.clientX;
+            var startY = e.clientY;
+            var hasMoved = false;
+            var dragIndicator = null;
+            var dropTarget = null;
+            var sourceTh = th;
+
+            function getOtherThs() {
+                return ths.filter(function (t) {
+                    return t !== sourceTh
+                        && !t.classList.contains('actions-header')
+                        && t.getAttribute('data-key')
+                        && tableColumnOrders[sectionKey].indexOf(t.getAttribute('data-key')) !== -1;
+                });
             }
-            var key = th.getAttribute('data-key');
-            e.dataTransfer.setData('text/plain', key);
-            e.dataTransfer.effectAllowed = 'move';
-            th.classList.add('dragging');
-        });
 
-        th.addEventListener('dragover', function(e) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-        });
+            function updateIndicator(mouseX, mouseY) {
+                var others = getOtherThs();
+                var found = null;
+                for (var i = 0; i < others.length; i++) {
+                    var r = others[i].getBoundingClientRect();
+                    if (mouseY >= r.top && mouseY <= r.bottom && mouseX >= r.left && mouseX <= r.right) {
+                        found = { th: others[i], before: mouseX < r.left + r.width / 2 };
+                        break;
+                    }
+                }
+                dropTarget = found;
 
-        th.addEventListener('dragenter', function(e) {
-            e.preventDefault();
-            th.classList.add('drag-over');
-        });
+                if (!dragIndicator) {
+                    dragIndicator = document.createElement('div');
+                    dragIndicator.className = 'drag-indicator';
+                    document.body.appendChild(dragIndicator);
+                }
 
-        th.addEventListener('dragleave', function(e) {
-            th.classList.remove('drag-over');
-        });
-
-        th.addEventListener('drop', function(e) {
-            e.preventDefault();
-            th.classList.remove('drag-over');
-            var sourceKey = e.dataTransfer.getData('text/plain');
-            var targetKey = th.getAttribute('data-key');
-
-            if (sourceKey && targetKey && sourceKey !== targetKey && tableColumnOrders[sectionKey]) {
-                var arr = tableColumnOrders[sectionKey];
-                var srcIdx = arr.indexOf(sourceKey);
-                var tgtIdx = arr.indexOf(targetKey);
-                if (srcIdx > -1 && tgtIdx > -1) {
-                    arr.splice(srcIdx, 1);
-                    arr.splice(tgtIdx, 0, sourceKey);
-                    applySearch();
+                if (found) {
+                    var rr = found.th.getBoundingClientRect();
+                    dragIndicator.style.left = (found.before ? rr.left : rr.right) + 'px';
+                    dragIndicator.style.top = rr.top + 'px';
+                    dragIndicator.style.height = rr.height + 'px';
+                    dragIndicator.style.display = 'block';
+                } else {
+                    dragIndicator.style.display = 'none';
                 }
             }
-        });
 
-        th.addEventListener('dragend', function(e) {
-            th.classList.remove('dragging');
+            function onMouseMove(ev) {
+                if (!hasMoved) {
+                    if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+                    hasMoved = true;
+                    sourceTh.classList.add('dragging');
+                    document.body.classList.add('col-dragging');
+                    e.preventDefault();
+                }
+                updateIndicator(ev.clientX, ev.clientY);
+            }
+
+            function onMouseUp(ev) {
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+
+                if (dragIndicator && dragIndicator.parentNode) dragIndicator.remove();
+                sourceTh.classList.remove('dragging');
+                document.body.classList.remove('col-dragging');
+
+                if (!hasMoved) return;
+
+                _suppressNextClick = true;
+                setTimeout(function () { _suppressNextClick = false; }, 50);
+
+                if (!dropTarget || !dropTarget.th) return;
+
+                var targetKey = dropTarget.th.getAttribute('data-key');
+                if (!targetKey || targetKey === key) return;
+
+                var arr = tableColumnOrders[sectionKey];
+                var srcIdx = arr.indexOf(key);
+                if (srcIdx === -1) return;
+                arr.splice(srcIdx, 1);
+
+                var tgtIdx = arr.indexOf(targetKey);
+                if (tgtIdx === -1) tgtIdx = arr.length;
+                if (!dropTarget.before) tgtIdx++;
+                arr.splice(tgtIdx, 0, key);
+
+                saveTableSettings();
+                applySearch();
+            }
+
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
         });
     });
 }
 
+/* =========================================================
+ * Сортировка
+ * ========================================================= */
 function handleSort(key) {
+    if (_suppressNextClick) return;
     if (sortConfig.key === key) {
         sortConfig.direction = sortConfig.direction === 'asc' ? 'desc' : 'asc';
     } else {
@@ -336,6 +470,11 @@ function getStatusMapFor(key) {
     return null;
 }
 
+/* =========================================================
+ * ДИНАМИЧЕСКИЙ ФИЛЬТР (без кнопок, фильтрует на лету)
+ * ========================================================= */
+var currentFilterKey = null;
+
 function openFilterPopover(event, key, label) {
     event.stopPropagation();
     currentFilterKey = key;
@@ -344,18 +483,38 @@ function openFilterPopover(event, key, label) {
     document.getElementById('filterPopoverTitle').textContent = 'Фильтр: ' + label;
 
     var currentVal = activeFilters[key] || '';
-    var map = getStatusMapFor(key);
+    var statusMap = getStatusMapFor(key);
 
-    if (map) {
-        var html = '<select id="filterInput"><option value="">Все</option>';
-        Object.keys(map).forEach(function (code) {
-            var name = map[code];
-            html += '<option value="' + name.toLowerCase() + '"' + (currentVal === name.toLowerCase() ? ' selected' : '') + '>' + name + '</option>';
-        });
-        body.innerHTML = html + '</select>';
-    } else {
-        body.innerHTML = '<input type="text" id="filterInput" value="' + currentVal + '" placeholder="Введите значение...">';
+    var uniqueSet = new Set();
+    if (statusMap) {
+        Object.keys(statusMap).forEach(function (k) { uniqueSet.add(statusMap[k]); });
     }
+    currentData.forEach(function (row) {
+        if (hideDrafts && row.status === 'DRAFT') return;
+        var v = row;
+        key.split('.').forEach(function (k) { if (v != null) v = v[k]; });
+        if (v == null) return;
+        if (statusMap) v = statusMap[v] || v;
+        var s = String(v).trim();
+        if (s) uniqueSet.add(s);
+    });
+    var valuesArr = Array.from(uniqueSet).sort(function (a, b) {
+        return String(a).localeCompare(String(b), 'ru');
+    });
+
+    var html = `
+        <div style="position:relative; margin-bottom: 8px;">
+            <input type="text" id="filterInput" value="${escapeHtml(currentVal)}" placeholder="Поиск..." style="width:100%; padding: 8px 30px 8px 12px; border-radius:8px; border:1px solid var(--border-pink); background:var(--bg-pink-light); color:var(--text-dark); outline:none; font-size:13px; box-sizing:border-box;">
+            <span id="filterClear" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); cursor:pointer; color:var(--text-muted); display:${currentVal ? 'block' : 'none'}; font-weight:bold;">✕</span>
+        </div>
+        <div id="filterOptionsList" style="max-height:200px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">
+            ${valuesArr.map(v => `<div class="filter-option" data-value="${escapeHtml(v)}" style="padding:6px 12px; border-radius:6px; cursor:pointer; font-size:13px; color:var(--text-dark); transition:background 0.2s;">${escapeHtml(v)}</div>`).join('')}
+        </div>
+    `;
+    body.innerHTML = html;
+
+    var originalFooter = popover.querySelector('.filter-popover-footer');
+    if (originalFooter) originalFooter.style.display = 'flex';
 
     var rect = event.currentTarget.getBoundingClientRect();
     popover.style.top = (rect.bottom + 8) + 'px';
@@ -364,42 +523,92 @@ function openFilterPopover(event, key, label) {
     if (leftPos + 260 > window.innerWidth) leftPos = window.innerWidth - 270;
     popover.style.left = leftPos + 'px';
     popover.style.display = 'flex';
-    setTimeout(function () { var inp = document.getElementById('filterInput'); if (inp) inp.focus(); }, 50);
-}
 
-function applyFilter() {
-    if (!currentFilterKey) return;
-    var val = document.getElementById('filterInput').value.trim().toLowerCase();
-    if (val) activeFilters[currentFilterKey] = val;
-    else delete activeFilters[currentFilterKey];
-    closeFilterPopover();
-    applySearch();
-}
+    setTimeout(function () {
+        var inp = document.getElementById('filterInput');
+        var clearBtn = document.getElementById('filterClear');
+        var list = document.getElementById('filterOptionsList');
 
-function clearFilter() {
-    if (currentFilterKey) {
-        delete activeFilters[currentFilterKey];
-        closeFilterPopover();
-        applySearch();
-    }
+        if (!inp) return;
+        inp.focus();
+        inp.select();
+
+        function applyDynamicFilter() {
+            var val = inp.value.trim().toLowerCase();
+            if (val) activeFilters[currentFilterKey] = val;
+            else delete activeFilters[currentFilterKey];
+
+            if (clearBtn) clearBtn.style.display = val ? 'block' : 'none';
+
+            if (list) {
+                var opts = list.querySelectorAll('.filter-option');
+                opts.forEach(function (opt) {
+                    var optVal = opt.getAttribute('data-value').toLowerCase();
+                    opt.style.display = optVal.includes(val) ? 'block' : 'none';
+                });
+            }
+
+            applySearch();
+        }
+
+        inp.addEventListener('input', applyDynamicFilter);
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function () {
+                inp.value = '';
+                applyDynamicFilter();
+                inp.focus();
+            });
+        }
+
+        if (list) {
+            list.addEventListener('click', function (e) {
+                var opt = e.target.closest('.filter-option');
+                if (opt) {
+                    inp.value = opt.getAttribute('data-value');
+                    applyDynamicFilter();
+                    closeFilterPopover();
+                }
+            });
+        }
+
+        inp.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' || ev.key === 'Escape') {
+                ev.preventDefault();
+                closeFilterPopover();
+            }
+        });
+    }, 30);
 }
 
 function closeFilterPopover() {
-    document.getElementById('filterPopover').style.display = 'none';
+    var popover = document.getElementById('filterPopover');
+    if (popover) popover.style.display = 'none';
     currentFilterKey = null;
 }
 
+/* =========================================================
+ * Применение фильтров и поиска
+ * ========================================================= */
 function applySearch() {
     var q = document.getElementById('tableSearch').value.toLowerCase();
     var filtered = currentData.filter(function (row) {
         if (hideDrafts && row.status === 'DRAFT') return false;
 
-        if (q && !Object.keys(row).some(function (k) { return String(row[k]).toLowerCase().includes(q); })) return false;
+        if (q) {
+            var hasMatch = Object.keys(row).some(function (k) {
+                var v = row[k];
+                return (typeof v === 'string' || typeof v === 'number')
+                    && String(v).toLowerCase().includes(q);
+            });
+            if (!hasMatch) return false;
+        }
+
         for (var key in activeFilters) {
             var rowVal = row;
             key.split('.').forEach(function (k) { if (rowVal) rowVal = rowVal[k]; });
-            var map = getStatusMapFor(key);
-            if (map) rowVal = map[rowVal] || rowVal;
+            var statusMap = getStatusMapFor(key);
+            if (statusMap) rowVal = statusMap[rowVal] || rowVal;
             if (!String(rowVal || '').toLowerCase().includes(activeFilters[key])) return false;
         }
         return true;
@@ -430,6 +639,7 @@ function updatePageSize() {
 
 function renderColumnToggles(columns) {
     var container = document.getElementById('columnToggles');
+    if (!container) return;
     container.innerHTML = '<h3 style="margin-top:16px; font-size:16px; color:var(--text-dark);">Отображаемые столбцы</h3>' +
         columns.map(function (c) {
             var checked = columnVisibility[c.key] !== false ? 'checked' : '';
