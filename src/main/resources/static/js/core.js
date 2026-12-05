@@ -1,84 +1,81 @@
+console.log("✅ Загружена версия core.js с поддержкой исходящих, избранного и уведомлений");
+
 var token = localStorage.getItem('token');
 var roleCode = (localStorage.getItem('roleCode') || 'EMPLOYEE').toUpperCase();
 var isAdmin = roleCode === 'ADMIN';
 var currentUserId = parseInt(localStorage.getItem('userId'));
 if (!token) window.location.href = '/login';
 
-// СТАТУСЫ ДОКУМЕНТА
 var STATUS_MAP = {
-    'DRAFT':       'Черновик',
+    'DRAFT': 'Черновик',
     'IN_PROGRESS': 'В процессе',
-    'REVISION':    'Пересмотр',
-    'COMPLETED':   'Выполнен',
-    'ARCHIVED':    'В архиве',
-    'REJECTED':    'Отклонён',
-    'PENDING':     'Не прочитано'
+    'REVISION': 'Пересмотр',
+    'COMPLETED': 'Выполнен',
+    'ARCHIVED': 'В архиве',
+    'REJECTED': 'Отклонён',
+    'PENDING': 'Не прочитано'
 };
 
-// СТАТУСЫ ЭТАПА МАРШРУТА
 var ROUTE_STATUS_MAP = {
-    'PENDING':     'Не прочитано',
-    'WAITING':     'Ожидает',
+    'PENDING': 'Не прочитано',
+    'WAITING': 'Ожидает',
     'IN_PROGRESS': 'В процессе',
-    'COMPLETED':   'Выполнен',
-    'REJECTED':    'Отклонён',
-    'CANCELLED':   'Отменён'
+    'COMPLETED': 'Выполнен',
+    'REJECTED': 'Отклонён',
+    'CANCELLED': 'Отменён'
 };
 
 var TASKS = [
-    { code: 'APPROVAL',     name: 'На согласовании', action: 'APPROVE' },
-    { code: 'SIGNING',      name: 'На подписании',   action: 'SIGN' },
-    { code: 'REGISTRATION', name: 'На регистрации',  action: 'REGISTER' },
-    { code: 'REVIEW',       name: 'На рассмотрении', action: 'REVIEW' },
-    { code: 'AWARENESS',    name: 'На ознакомлении', action: 'READ' },
-    { code: 'EXECUTION',    name: 'На исполнении',   action: 'EXECUTE' }
+    { code: 'APPROVAL', name: 'На согласовании', action: 'APPROVE' },
+    { code: 'SIGNING', name: 'На подписании', action: 'SIGN' },
+    { code: 'REGISTRATION', name: 'На регистрации', action: 'REGISTER' },
+    { code: 'REVIEW', name: 'На рассмотрении', action: 'REVIEW' },
+    { code: 'AWARENESS', name: 'На ознакомлении', action: 'READ' },
+    { code: 'EXECUTION', name: 'На исполнении', action: 'EXECUTE' }
 ];
 
 var CATEGORIES = [];
-
 var ADMIN_SECTIONS = [
-    { code: 'REFERENCE',   name: 'Управление справочниками' },
+    { code: 'REFERENCE', name: 'Управление справочниками' },
     { code: 'PERMISSIONS', name: 'Управление полномочиями' }
 ];
 
 var REF_TYPES = [
-    { code: 'departments',    name: 'Подразделения' },
-    { code: 'sectors',        name: 'Секторы' },
-    { code: 'nomenclatures',  name: 'Номенклатуры дел' },
-    { code: 'doc-types',      name: 'Категории документов' },
+    { code: 'departments', name: 'Подразделения' },
+    { code: 'sectors', name: 'Секторы' },
+    { code: 'nomenclatures', name: 'Номенклатуры дел' },
+    { code: 'doc-types', name: 'Категории документов' },
     { code: 'doc-categories', name: 'Типы документов' },
-    { code: 'doc-actions',    name: 'Действия' },
-    { code: 'route-stages',   name: 'Этапы маршрутов' },
-    { code: 'base-roles',     name: 'Базовые роли' },
-    { code: 'positions',      name: 'Должности' },
-    { code: 'permissions',    name: 'Полномочия' },
-    { code: 'users',          name: 'Пользователи' }
+    { code: 'doc-actions', name: 'Действия' },
+    { code: 'route-stages', name: 'Этапы маршрутов' },
+    { code: 'base-roles', name: 'Базовые роли' },
+    { code: 'positions', name: 'Должности' },
+    { code: 'permissions', name: 'Полномочия' },
+    { code: 'users', name: 'Пользователи' }
 ];
 
 var ALL_DOC_COLUMNS = [
-    { key: 'createdAt',          label: 'Дата',            fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true },
-    { key: 'registrationNumber', label: 'Рег. номер',      fmt: v => v || '—', defaultVisible: true },
-    { key: 'title',              label: 'Название',        defaultVisible: true },
-    { key: 'status',             label: 'Статус',          fmt: v => STATUS_MAP[v] || v || '—', defaultVisible: true },
-    { key: 'authorName',         label: 'Автор',           defaultVisible: true },
-    { key: 'completedAt',        label: 'Дата завершения', fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true }
+    { key: 'createdAt', label: 'Дата', fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true },
+    { key: 'registrationNumber', label: 'Рег. номер', fmt: v => v || '—', defaultVisible: true },
+    { key: 'title', label: 'Название', defaultVisible: true },
+    { key: 'status', label: 'Статус', fmt: v => STATUS_MAP[v] || v || '—', defaultVisible: true },
+    { key: 'authorName', label: 'Автор', defaultVisible: true },
+    { key: 'completedAt', label: 'Дата завершения', fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true }
 ];
 
 var ALL_TASK_COLUMNS = [
-    { key: 'title',       label: 'Содержание',    defaultVisible: true },
+    { key: 'title', label: 'Содержание', defaultVisible: true },
     { key: 'routeStatus', label: 'Статус задачи', fmt: v => ROUTE_STATUS_MAP[v] || v || '—', defaultVisible: true },
-    { key: 'deadline',    label: 'Срок',          fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true },
-    { key: 'authorName',  label: 'Отправитель',   defaultVisible: true }
+    { key: 'deadline', label: 'Срок', fmt: v => v ? new Date(v).toLocaleDateString('ru-RU') : '—', defaultVisible: true },
+    { key: 'authorName', label: 'Отправитель', defaultVisible: true }
 ];
 
 var currentSection = null;
 var currentData = [];
 var currentRefType = 'departments';
-
 var currentPermissionUserId = null;
-var currentPositionId       = null;
-var currentPermissionMode   = 'users';
-
+var currentPositionId = null;
+var currentPermissionMode = 'users';
 var activeFilters = {};
 var sortConfig = { key: null, direction: 'asc' };
 var pageSize = 50;
@@ -91,6 +88,9 @@ var currentActionCode = null;
 var allUsers = [];
 var donutChartInstance = null;
 var barChartInstance = null;
+
+var favoriteDocIds = new Set();
+var favoriteTaskIds = new Set();
 
 ALL_DOC_COLUMNS.forEach(c => columnVisibility[c.key] = c.defaultVisible);
 ALL_TASK_COLUMNS.forEach(c => columnVisibility[c.key] = c.defaultVisible);
@@ -130,6 +130,384 @@ async function loadCategories() {
     }
 }
 
+async function loadFavorites() {
+    try {
+        const headers = { 'Authorization': 'Bearer ' + token };
+        const [docs, tasks] = await Promise.all([
+            fetch('/api/favorites/document-ids', { headers }).then(r => r.json()),
+            fetch('/api/favorites/task-ids', { headers }).then(r => r.json())
+        ]);
+        favoriteDocIds = new Set(Array.isArray(docs) ? docs : []);
+        favoriteTaskIds = new Set(Array.isArray(tasks) ? tasks : []);
+    } catch (e) {
+        console.error('Ошибка загрузки избранного:', e);
+    }
+}
+
+async function updateNotificationCounts() {
+    try {
+        const headers = { 'Authorization': 'Bearer ' + token };
+        const [unreadResp, tasksResp] = await Promise.all([
+            fetch('/api/notifications/count-unread', { headers }),
+            fetch('/api/notifications/count-unread-tasks', { headers })
+        ]);
+        const unread = await unreadResp.json();
+        const tasks = await tasksResp.json();
+
+        const badge = document.getElementById('notifBadge');
+        if (badge) {
+            const count = unread && unread.count ? unread.count : 0;
+            if (count > 0) {
+                badge.textContent = count;
+                badge.style.display = 'inline-block';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        const sidebarNotifBadge = document.getElementById('notifSidebarBadge');
+        if (sidebarNotifBadge) {
+            const count = unread && unread.count ? unread.count : 0;
+            if (count > 0) {
+                sidebarNotifBadge.textContent = count;
+                sidebarNotifBadge.style.display = 'inline-block';
+            } else {
+                sidebarNotifBadge.style.display = 'none';
+            }
+        }
+
+        const taskBadge = document.getElementById('incomingTaskBadge');
+        if (taskBadge) {
+            const count = tasks && tasks.count ? tasks.count : 0;
+            if (count > 0) {
+                taskBadge.textContent = count;
+                taskBadge.style.display = 'inline-block';
+            } else {
+                taskBadge.style.display = 'none';
+            }
+        }
+    } catch (e) {
+        console.error('Ошибка уведомлений:', e);
+    }
+}
+
+async function markNotifRead(id) {
+    try {
+        await fetch('/api/notifications/' + id + '/read', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        updateNotificationCounts();
+        if (currentSection && currentSection.type === 'notifications') {
+            loadSection(currentSection);
+        }
+    } catch (e) {}
+}
+
+async function markAllNotificationsRead() {
+    try {
+        await fetch('/api/notifications/read-all', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        updateNotificationCounts();
+        if (currentSection && currentSection.type === 'notifications') {
+            loadSection(currentSection);
+        }
+    } catch (e) {}
+}
+
+async function toggleFavorite(type, id, btnEl) {
+    const url = type === 'doc' ? '/api/favorites/documents/toggle' : '/api/favorites/tasks/toggle';
+    const body = type === 'doc' ? { documentId: id } : { routeId: id };
+    try {
+        const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        const res = await resp.json();
+        if (res.isFavorite) {
+            if (type === 'doc') favoriteDocIds.add(id); else favoriteTaskIds.add(id);
+            btnEl.innerHTML = '★';
+            btnEl.classList.add('is-favorite');
+        } else {
+            if (type === 'doc') favoriteDocIds.delete(id); else favoriteTaskIds.delete(id);
+            btnEl.innerHTML = '☆';
+            btnEl.classList.remove('is-favorite');
+        }
+        if (currentSection && currentSection.type === 'favorite') {
+            loadSection(currentSection);
+        }
+    } catch (e) {
+        showAlert('Ошибка', 'Не удалось изменить избранное');
+    }
+}
+
+function getDocActions(row) {
+    const id = row.documentId;
+    const fav = favoriteDocIds.has(id);
+    return `<button class="star-btn ${fav ? 'is-favorite' : ''}" onclick="toggleFavorite('doc', ${id}, this)" title="${fav ? 'Убрать из избранного' : 'В избранное'}">${fav ? '★' : '☆'}</button>
+            <button class="action-link" onclick="openDocumentView(${id})">Открыть</button>`;
+}
+
+function getTaskActions(row) {
+    const id = row.routeId;
+    const docId = row.documentId;
+    const fav = favoriteTaskIds.has(id);
+    return `<button class="star-btn ${fav ? 'is-favorite' : ''}" onclick="toggleFavorite('task', ${id}, this)" title="${fav ? 'Убрать из избранного' : 'В избранное'}">${fav ? '★' : '☆'}</button>
+            <button class="action-link" onclick="openDocumentView(${docId})">Открыть</button>`;
+}
+
+/* =========================================================
+ * САЙДБАР (Сворачиваемые группы)
+ * ========================================================= */
+function toggleGroup(btn) {
+    var items = btn.nextElementSibling;
+    var icon = btn.querySelector('span:last-child');
+    if (!items) return;
+
+    if (items.style.display === 'none') {
+        items.style.display = 'flex';
+        if (icon) icon.textContent = '−';
+    } else {
+        items.style.display = 'none';
+        if (icon) icon.textContent = '+';
+    }
+}
+
+function renderSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    if (!sidebar) return;
+
+    let html = '<p class="sidebar-label">Разделы</p><nav>';
+
+    // 1. Задачи
+    html += '<div class="nav-group">';
+    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Задачи</span><span>−</span></button>';
+    html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+
+    // Входящие задачи
+    html += `<button class="nav-item" data-key="incoming:TASKS" onclick="loadSection({type:'incoming', code:'TASKS'})">
+                <span>Входящие</span>
+                <span id="incomingTaskBadge" class="sidebar-badge" style="display:none;">0</span>
+             </button>`;
+
+    TASKS.forEach(t => {
+        html += `<button class="nav-item" data-key="task:${t.code}" onclick="loadSection({type:'task', code:'${t.code}'})">${t.name}</button>`;
+    });
+    html += '</div></div>';
+
+    // 3. Исходящие
+    html += '<div class="nav-group">';
+    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Исходящие</span><span>−</span></button>';
+    html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+    html += `<button class="nav-item" data-key="outgoing:DOCUMENTS" onclick="loadSection({type:'outgoing', code:'DOCUMENTS'})">Документы</button>`;
+    html += `<button class="nav-item" data-key="outgoing:TASKS" onclick="loadSection({type:'outgoing', code:'TASKS'})">Задачи</button>`;
+    html += '</div></div>';
+
+    // 4. Избранное
+    html += '<div class="nav-group">';
+    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Избранное</span><span>−</span></button>';
+    html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+    html += `<button class="nav-item" data-key="favorite:DOCUMENTS" onclick="loadSection({type:'favorite', code:'DOCUMENTS'})">Документы</button>`;
+    html += `<button class="nav-item" data-key="favorite:TASKS" onclick="loadSection({type:'favorite', code:'TASKS'})">Задачи</button>`;
+    html += '</div></div>';
+
+    // 5. Уведомления
+    html += '<div class="nav-group">';
+    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Уведомления</span><span>−</span></button>';
+    html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+    html += `<button class="nav-item" data-key="notifications:ALL" onclick="loadSection({type:'notifications', code:'ALL'})">
+                <span>Все уведомления</span>
+                <span id="notifSidebarBadge" class="sidebar-badge" style="display:none;">0</span>
+             </button>`;
+    html += '</div></div>';
+
+    // 2. Категории документов
+    html += '<div class="nav-group">';
+    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Категории документов</span><span>−</span></button>';
+    html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+    if (!CATEGORIES || CATEGORIES.length === 0) {
+        html += '<div class="muted" style="padding: 8px 16px; font-size: 12px;">Нет активных категорий</div>';
+    } else {
+        CATEGORIES.forEach(d => {
+            html += `<button class="nav-item" data-key="doc:${d.code}" onclick="loadSection({type:'doc', code:'${d.code}'})">${escapeHtml(d.name)}</button>`;
+        });
+    }
+    html += '</div></div>';
+
+    // 6. Администрирование
+    if (isAdmin) {
+        html += '<div class="nav-group">';
+        html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Администрирование</span><span>−</span></button>';
+        html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+        ADMIN_SECTIONS.forEach(a => {
+            html += `<button class="nav-item" data-key="admin:${a.code}" onclick="loadSection({type:'admin', code:'${a.code}'})">${a.name}</button>`;
+        });
+        html += '</div></div>';
+    }
+
+    html += '</nav>';
+    sidebar.innerHTML = html;
+    updateNotificationCounts();
+}
+
+async function loadSection(section) {
+    currentSection = section;
+    currentData = [];
+    activeFilters = {};
+    sortConfig = { key: null, direction: 'asc' };
+
+    var tableSearchEl = document.getElementById('tableSearch');
+    if (tableSearchEl) tableSearchEl.value = '';
+
+    document.getElementById('standardView').style.display = 'block';
+    document.getElementById('dashboardView').style.display = 'none';
+    document.getElementById('documentView').style.display = 'none';
+
+    const titleEl = document.getElementById('pageTitle');
+    const subtitleEl = document.getElementById('pageSubtitle');
+    const refToolbar = document.getElementById('refToolbar');
+    const tableContainer = document.getElementById('tableContainer');
+    const tableSearch = document.getElementById('tableSearch');
+    const docCountEl = document.getElementById('docCount');
+
+    if (section.type === 'admin') {
+        if (refToolbar) refToolbar.style.display = 'flex';
+        if (tableSearch) tableSearch.style.display = 'block';
+    } else if (section.type === 'notifications') {
+        if (refToolbar) refToolbar.style.display = 'none';
+        if (tableSearch) tableSearch.style.display = 'none';
+    } else {
+        if (refToolbar) refToolbar.style.display = 'none';
+        if (tableSearch) tableSearch.style.display = 'block';
+    }
+
+    tableContainer.innerHTML = '<div class="muted" style="padding:32px;text-align:center;">Загрузка...</div>';
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('nav-item--active'));
+    const navEl = document.querySelector(`.nav-item[data-key="${section.type}:${section.code}"]`);
+    if (navEl) navEl.classList.add('nav-item--active');
+
+    try {
+        const headers = { 'Authorization': 'Bearer ' + token };
+        let data = [];
+
+        if (section.type === 'notifications') {
+            titleEl.textContent = 'Уведомления';
+            subtitleEl.textContent = 'Центр оповещений о задачах и событиях';
+            docCountEl.style.display = 'none';
+
+            const notifData = await fetch('/api/notifications', { headers }).then(r => r.json());
+
+            let html = `<div style="display:flex; justify-content:flex-end; margin-bottom:16px;">
+                <button class="button button--secondary" onclick="markAllNotificationsRead()">Прочитать все</button>
+            </div>`;
+
+            if (!Array.isArray(notifData) || notifData.length === 0) {
+                html += '<div class="muted" style="padding:32px; text-align:center; border:1px dashed var(--border-pink); border-radius:16px;">У вас нет уведомлений</div>';
+            } else {
+                notifData.forEach(n => {
+                    const isUnread = !n.isRead;
+                    html += `
+                        <div class="notification-card ${isUnread ? 'unread' : ''}" style="padding: 16px; border: 1px solid var(--border-pink); border-radius: 12px; margin-bottom: 12px; background: ${isUnread ? 'var(--bg-pink-light)' : '#fff'}; border-color: ${isUnread ? 'var(--magenta)' : 'var(--border-pink)'};">
+                            <div class="notification-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                <div class="notification-title" style="font-weight:700; font-size:15px; color:var(--text-dark);">${escapeHtml(n.title)}</div>
+                                <div class="notification-date" style="font-size:12px; color:var(--text-muted);">${new Date(n.createdAt).toLocaleString('ru-RU')}</div>
+                            </div>
+                            <div class="notification-text" style="font-size:14px; color:var(--text-dark); margin-bottom:12px;">${escapeHtml(n.message || '')}</div>
+                            <div class="notification-actions" style="display:flex; gap:12px; align-items:center;">
+                                ${isUnread ? `<button class="button button--secondary" style="padding: 4px 12px; height:28px; font-size:12px;" onclick="markNotifRead(${n.notificationId})">Отметить прочитанным</button>` : ''}
+                                ${n.documentId ? `<button class="button button--primary" style="padding: 4px 12px; height:28px; font-size:12px;" onclick="openDocumentView(${n.documentId})">Перейти к документу</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            tableContainer.innerHTML = html;
+            return;
+        }
+
+        docCountEl.style.display = 'block';
+
+        if (section.type === 'incoming' && section.code === 'TASKS') {
+            titleEl.textContent = 'Входящие задачи';
+            subtitleEl.textContent = 'Задачи, назначенные на вас';
+            data = await fetch('/api/documents/tasks?action=ALL', { headers }).then(r => r.json());
+            if (!Array.isArray(data)) data = [];
+            currentData = data;
+            applySearch();
+
+        } else if (section.type === 'outgoing') {
+            if (section.code === 'DOCUMENTS') {
+                titleEl.textContent = 'Исходящие документы';
+                subtitleEl.textContent = 'Документы, где вы автор';
+                data = await fetch('/api/outgoing/documents', { headers }).then(r => r.json());
+            } else {
+                titleEl.textContent = 'Исходящие задачи';
+                subtitleEl.textContent = 'Задачи по вашим документам';
+                data = await fetch('/api/outgoing/tasks', { headers }).then(r => r.json());
+            }
+            if (!Array.isArray(data)) data = [];
+            currentData = data;
+            applySearch();
+
+        } else if (section.type === 'favorite') {
+            if (section.code === 'DOCUMENTS') {
+                titleEl.textContent = 'Избранные документы';
+                subtitleEl.textContent = '';
+                data = await fetch('/api/favorites/documents', { headers }).then(r => r.json());
+            } else {
+                titleEl.textContent = 'Избранные задачи';
+                subtitleEl.textContent = '';
+                data = await fetch('/api/favorites/tasks', { headers }).then(r => r.json());
+            }
+            if (!Array.isArray(data)) data = [];
+            currentData = data;
+            applySearch();
+
+        } else if (section.type === 'task') {
+            const taskInfo = TASKS.find(t => t.code === section.code);
+            titleEl.textContent = taskInfo ? taskInfo.name : 'Задачи';
+            subtitleEl.textContent = '';
+            data = await fetch(`/api/documents/tasks?action=${taskInfo?.action || 'ALL'}`, { headers }).then(r => r.json());
+            if (!Array.isArray(data)) data = [];
+            currentData = data;
+            applySearch();
+
+        } else if (section.type === 'doc') {
+            titleEl.textContent = section.code;
+            subtitleEl.textContent = '';
+            data = await fetch('/api/documents/my?type=' + encodeURIComponent(section.code), { headers }).then(r => r.json());
+            if (!Array.isArray(data)) data = [];
+            data = data.map(function (d) {
+                return Object.assign({}, d, {
+                    authorName: d.author
+                        ? (d.author.lastName + ' ' + (d.author.firstName ? d.author.firstName.charAt(0) : '') + '.')
+                        : '—'
+                });
+            });
+            currentData = data;
+            applySearch();
+
+        } else if (section.type === 'admin') {
+            if (section.code === 'REFERENCE') {
+                titleEl.textContent = 'Управление справочниками';
+                subtitleEl.textContent = '';
+                loadReferenceManagement();
+                return;
+            } else {
+                titleEl.textContent = 'Управление полномочиями';
+                subtitleEl.textContent = '';
+                loadPermissionManagement();
+                return;
+            }
+        }
+    } catch (e) {
+        tableContainer.innerHTML = `<div class="muted" style="padding:32px;text-align:center;color:#b00020;">Ошибка: ${escapeHtml(e.message)}</div>`;
+    }
+}
+
 document.addEventListener('DOMContentLoaded', async function () {
     var userNameEl = document.getElementById('userName');
     var userRoleEl = document.getElementById('userRole');
@@ -138,18 +516,18 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     fetch('/api/ref/users', { headers: { 'Authorization': 'Bearer ' + token } })
         .then(r => r.json())
-        .then(data => { allUsers = data.filter(u => u.isActive); })
+        .then(data => { if (Array.isArray(data)) allUsers = data.filter(u => u.isActive); })
         .catch(e => console.error(e));
 
     await loadCategories();
+    await loadFavorites();
     renderSidebar();
 
     var defaultSection = isAdmin
         ? { type: 'admin', code: 'REFERENCE' }
-        : { type: 'task', code: 'EXECUTION' };
+        : { type: 'incoming', code: 'TASKS' };
 
-    var el = document.querySelector('.nav-item[data-key="' + defaultSection.type + ':' + defaultSection.code + '"]');
-    loadSection(defaultSection).then(function () { if (el) el.classList.add('nav-item--active'); });
+    loadSection(defaultSection);
 
     document.addEventListener('click', function (e) {
         var popover = document.getElementById('filterPopover');
@@ -157,43 +535,32 @@ document.addEventListener('DOMContentLoaded', async function () {
             closeFilterPopover();
         }
     });
-});
 
-/* ================================================================
- * МОДАЛЬНЫЕ УВЕДОМЛЕНИЯ И ПОДТВЕРЖДЕНИЯ
- * (замена нативных alert() / confirm())
- * ================================================================ */
+    setInterval(updateNotificationCounts, 30000);
+});
 
 var ALERT_TYPE_CONFIG = {
     success: { icon: '✓', color: '#166534', bg: '#dcfce7', border: '#86efac', btnLabel: 'Понятно' },
-    error:   { icon: '✕', color: '#991b1b', bg: '#fee2e2', border: '#fca5a5', btnLabel: 'Закрыть'  },
+    error: { icon: '✕', color: '#991b1b', bg: '#fee2e2', border: '#fca5a5', btnLabel: 'Закрыть' },
     warning: { icon: '!', color: '#854d0e', bg: '#fef08a', border: '#fde047', btnLabel: 'Понятно' },
-    info:    { icon: 'i', color: '#0369a1', bg: '#e0f2fe', border: '#7dd3fc', btnLabel: 'ОК'      }
+    info: { icon: 'i', color: '#0369a1', bg: '#e0f2fe', border: '#7dd3fc', btnLabel: 'ОК' }
 };
 
 function detectAlertType(title) {
     var t = String(title || '').toLowerCase();
     if (t.indexOf('ошибк') !== -1 || t.indexOf('неудач') !== -1 || t.indexOf('провал') !== -1) return 'error';
-    if (t.indexOf('успех') !== -1 || t.indexOf('готово') !== -1 ||
-        t.indexOf('сохранён') !== -1 || t.indexOf('сохранен') !== -1) return 'success';
+    if (t.indexOf('успех') !== -1 || t.indexOf('готово') !== -1 || t.indexOf('сохранён') !== -1 || t.indexOf('сохранен') !== -1) return 'success';
     if (t.indexOf('вниман') !== -1) return 'warning';
     return 'info';
 }
 
-/**
- * Красивое модальное уведомление вместо alert().
- * @param {string} title    - заголовок
- * @param {string} message  - текст (поддерживает \n)
- * @param {string} [type]   - 'info' | 'success' | 'error' | 'warning'
- *                            (если не указан — определяется по заголовку)
- */
 function showAlert(title, message, type) {
-    var modal    = document.getElementById('alertModal');
-    var titleEl  = document.getElementById('alertTitle');
-    var msgEl    = document.getElementById('alertMessage');
-    var iconEl   = document.getElementById('alertIcon');
-    var btnEl    = document.getElementById('alertOkBtn');
-    var contentEl= modal ? modal.querySelector('.custom-modal-content') : null;
+    var modal = document.getElementById('alertModal');
+    var titleEl = document.getElementById('alertTitle');
+    var msgEl = document.getElementById('alertMessage');
+    var iconEl = document.getElementById('alertIcon');
+    var btnEl = document.getElementById('alertOkBtn');
+    var contentEl = modal ? modal.querySelector('.custom-modal-content') : null;
 
     if (!modal || !titleEl || !msgEl) {
         console.warn('[showAlert] Модальное окно не найдено. ' + title + ': ' + message);
@@ -204,21 +571,21 @@ function showAlert(title, message, type) {
     var cfg = ALERT_TYPE_CONFIG[type] || ALERT_TYPE_CONFIG.info;
 
     titleEl.textContent = title || 'Уведомление';
-    msgEl.textContent   = message || '';
+    msgEl.textContent = message || '';
     msgEl.style.whiteSpace = 'pre-line';
 
     if (iconEl) {
-        iconEl.textContent      = cfg.icon;
+        iconEl.textContent = cfg.icon;
         iconEl.style.background = cfg.bg;
-        iconEl.style.color      = cfg.color;
-        iconEl.style.border     = '2px solid ' + cfg.border;
-        iconEl.style.display    = 'flex';
+        iconEl.style.color = cfg.color;
+        iconEl.style.border = '2px solid ' + cfg.border;
+        iconEl.style.display = 'flex';
     }
     if (btnEl) {
-        btnEl.textContent       = cfg.btnLabel;
-        btnEl.style.background  = cfg.color;
+        btnEl.textContent = cfg.btnLabel;
+        btnEl.style.background = cfg.color;
         btnEl.style.borderColor = cfg.color;
-        btnEl.style.color       = '#ffffff';
+        btnEl.style.color = '#ffffff';
     }
     if (contentEl) {
         contentEl.style.borderTop = '4px solid ' + cfg.color;
@@ -232,23 +599,14 @@ function closeAlert() {
     if (modal) modal.classList.remove('open');
 }
 
-/**
- * Красивое модальное подтверждение вместо confirm().
- * @param {string}   title
- * @param {string}   message
- * @param {Function} onConfirm    - вызывается после подтверждения (может быть async)
- * @param {Object}   [opts]       - { confirmLabel, cancelLabel, danger }
- */
 function showConfirm(title, message, onConfirm, opts) {
     opts = opts || {};
-    var modal     = document.getElementById('confirmModal');
-    if (!modal) {
-        console.warn('[showConfirm] Модальное окно подтверждения не найдено');
-        return;
-    }
-    var titleEl   = document.getElementById('confirmTitle');
-    var msgEl     = document.getElementById('confirmMessage');
-    var okBtn     = document.getElementById('btnConfirmAction');
+    var modal = document.getElementById('confirmModal');
+    if (!modal) return;
+
+    var titleEl = document.getElementById('confirmTitle');
+    var msgEl = document.getElementById('confirmMessage');
+    var okBtn = document.getElementById('btnConfirmAction');
     var cancelBtn = document.getElementById('btnConfirmCancel');
 
     if (titleEl) titleEl.textContent = title || 'Подтверждение';
@@ -259,8 +617,8 @@ function showConfirm(title, message, onConfirm, opts) {
 
     var isDanger = opts.danger !== false;
     if (okBtn) {
-        okBtn.textContent       = opts.confirmLabel || 'Да';
-        okBtn.style.background  = isDanger ? '#b00020' : 'var(--magenta)';
+        okBtn.textContent = opts.confirmLabel || 'Да';
+        okBtn.style.background = isDanger ? '#b00020' : 'var(--magenta)';
         okBtn.style.borderColor = isDanger ? '#b00020' : 'var(--magenta)';
         okBtn.onclick = function () {
             modal.classList.remove('open');

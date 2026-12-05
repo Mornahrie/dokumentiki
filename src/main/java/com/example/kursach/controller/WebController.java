@@ -8,16 +8,31 @@ public class WebController {
 
     @GetMapping("/login")
     public String loginPage() {
-        return "login"; // templates/login.html
+        return "login";
     }
 
     @GetMapping({"/", "/main"})
     public String mainPage() {
-        return "main"; // templates/main.html
+        return "main";
     }
 
     @GetMapping("/documents/create")
     public String createDocumentPage() {
-        return "create-document"; // templates/create-document.html
+        return "create-document";
+    }
+
+    @GetMapping("/outgoing")
+    public String outgoingPage() {
+        return "outgoing";
+    }
+
+    @GetMapping("/favorites")
+    public String favoritesPage() {
+        return "favorites";
+    }
+
+    @GetMapping("/notifications")
+    public String notificationsPage() {
+        return "notifications";
     }
 }

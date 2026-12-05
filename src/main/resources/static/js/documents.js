@@ -16,6 +16,17 @@ var ACTIONS_MAP = {
     'REDIRECT': 'Перенаправление'
 };
 
+async function markTaskNotificationRead(routeId) {
+    if (!routeId) return;
+    try {
+        await fetch('/api/notifications/route/' + routeId + '/read', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        updateNotificationCounts();
+    } catch(e) {}
+}
+
 var currentDocData = null;
 var currentDocCategoryCode = null;
 var pendingNewFile = null;

@@ -1,5 +1,3 @@
-var hideDrafts = false;
-
 /* =========================================================
  * Настройки колонок (порядок + ширины) в localStorage
  * ========================================================= */
@@ -36,114 +34,23 @@ function saveTableSettings() {
 loadTableSettings();
 
 /* =========================================================
- * Сайдбар
+ * ГЛОБАЛЬНЫЙ ПОИСК
+ * (renderSidebar, loadSection, selectSection, toggleGroup,
+ *  toggleDraftsVisibility — УДАЛЕНЫ, они живут в core.js)
  * ========================================================= */
-function toggleDraftsVisibility() {
-    hideDrafts = document.getElementById('hideDraftsToggle').checked;
-    applySearch();
-}
-
-function renderSidebar() {
-    var sb = document.getElementById('sidebar');
-    var html = '<p class="sidebar-label">Разделы</p><nav>';
-    html += '<div class="nav-group"><button class="nav-group__title" onclick="toggleGroup(this)"><span>Задачи</span><span>−</span></button><div class="nav-group__items">';
-    TASKS.forEach(function (t) {
-        html += '<button class="nav-item" data-key="task:' + t.code + '" onclick="selectSection(\'task\',\'' + t.code + '\',this)">' + t.name + '</button>';
-    });
-    html += '</div></div>';
-
-    html += '<div class="nav-group"><button class="nav-group__title" onclick="toggleGroup(this)"><span>Категории документов</span><span>−</span></button><div class="nav-group__items">';
-    if (!CATEGORIES || CATEGORIES.length === 0) {
-        html += '<div class="muted" style="padding: 8px 16px; font-size: 12px;">Нет активных категорий</div>';
-    } else {
-        CATEGORIES.forEach(function (d) {
-            html += '<button class="nav-item" data-key="doc:' + d.code + '" onclick="selectSection(\'doc\',\'' + d.code + '\',this)">' + escapeHtml(d.name) + '</button>';
-        });
-    }
-    html += '</div></div>';
-
-    if (isAdmin) {
-        html += '<div class="nav-group"><button class="nav-group__title" onclick="toggleGroup(this)"><span>Администрирование</span><span>−</span></button><div class="nav-group__items">';
-        ADMIN_SECTIONS.forEach(function (a) {
-            html += '<button class="nav-item" data-key="admin:' + a.code + '" onclick="selectSection(\'admin\',\'' + a.code + '\',this)">' + a.name + '</button>';
-        });
-        html += '</div></div>';
-    }
-    html += '</nav>';
-    sb.innerHTML = html;
-}
-
-function toggleGroup(btn) {
-    var items = btn.nextElementSibling;
-    var icon = btn.querySelector('span:last-child');
-    items.style.display = items.style.display === 'none' ? 'flex' : 'none';
-    icon.textContent = items.style.display === 'none' ? '+' : '−';
-}
-
-function selectSection(type, code, btn) {
-    document.getElementById('standardView').style.display = 'block';
-    document.getElementById('dashboardView').style.display = 'none';
-    document.getElementById('documentView').style.display = 'none';
-
-    document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.remove('nav-item--active'); });
-    if (btn) btn.classList.add('nav-item--active');
-
-    document.getElementById('tableSearch').value = '';
-    activeFilters = {};
-    sortConfig = { key: null, direction: 'asc' };
-    currentPermissionUserId = null;
-    currentPositionId = null;
-    closeViewSidebar();
-    closeFilterPopover();
-
-    loadSection({ type: type, code: code });
-}
-
-async function loadSection(section) {
-    currentSection = section;
-    currentData = [];
-
-    var name = '';
-    if (section.type === 'task') name = (TASKS.find(x => x.code === section.code) || {}).name || '';
-    else if (section.type === 'doc') name = (CATEGORIES.find(x => x.code === section.code) || {}).name || '';
-    else name = (ADMIN_SECTIONS.find(x => x.code === section.code) || {}).name || '';
-
-    document.getElementById('currentSectionTitle').textContent = name;
-    document.getElementById('pageTitle').textContent = name;
-
-    var refToolbar = document.getElementById('refToolbar');
-    var taskStatusFilter = document.getElementById('taskStatusFilter');
-
-    if (section.type === 'admin' && section.code === 'REFERENCE') {
-        refToolbar.style.display = 'flex';
-        taskStatusFilter.style.display = 'none';
-        renderRefTypeSelector();
-    } else if (section.type === 'admin' && section.code === 'PERMISSIONS') {
-        refToolbar.style.display = 'flex';
-        taskStatusFilter.style.display = 'none';
-    } else if (section.type === 'task') {
-        refToolbar.style.display = 'none';
-        taskStatusFilter.style.display = 'block';
-    } else {
-        refToolbar.style.display = 'none';
-        taskStatusFilter.style.display = 'none';
-    }
-
-    if (section.type === 'task') await loadTasks(section.code);
-    else if (section.type === 'doc') await loadDocuments(section.code);
-    else if (section.type === 'admin') {
-        if (section.code === 'REFERENCE') await loadReferenceManagement();
-        else await loadPermissionManagement();
-    }
-}
-
 async function handleGlobalSearch(e) {
     if (e.key !== 'Enter') return;
     var query = e.target.value.trim();
     if (!query) return;
-    document.getElementById('tableSearch').value = '';
-    document.getElementById('refToolbar').style.display = 'none';
-    document.getElementById('taskStatusFilter').style.display = 'none';
+
+    var tableSearchEl = document.getElementById('tableSearch');
+    if (tableSearchEl) tableSearchEl.value = '';
+    var refTb = document.getElementById('refToolbar');
+    if (refTb) refTb.style.display = 'none';
+    var tsFilter = document.getElementById('taskStatusFilter');
+    if (tsFilter) tsFilter.style.display = 'none';
+    var docCountEl = document.getElementById('docCount');
+    if (docCountEl) docCountEl.style.display = 'block';
 
     document.getElementById('currentSectionTitle').textContent = 'Глобальный поиск';
     document.getElementById('pageTitle').textContent = 'Результаты: "' + query + '"';
@@ -163,9 +70,12 @@ async function handleGlobalSearch(e) {
         });
         currentData = data;
         currentSection = { type: 'doc', code: 'SEARCH' };
+        activeFilters = {};
+        sortConfig = { key: null, direction: 'asc' };
         applySearch();
     } catch (error) {
-        container.innerHTML = '<div class="muted" style="padding:32px;text-align:center;">' + error.message + '</div>';
+        container.innerHTML = '<div class="muted" style="padding:32px;text-align:center;color:#b00020;">'
+            + escapeHtml(error.message) + '</div>';
     }
 }
 
@@ -174,6 +84,8 @@ async function handleGlobalSearch(e) {
  * ========================================================= */
 function renderTable(containerId, data, columns, isClickable, extraActions) {
     var container = document.getElementById(containerId);
+    if (!container) return;
+
     var sectionKey = currentSection ? (currentSection.type + ':' + currentSection.code) : 'default';
 
     if (!tableColumnOrders[sectionKey]) {
@@ -194,6 +106,7 @@ function renderTable(containerId, data, columns, isClickable, extraActions) {
 
     if (!data.length) {
         container.innerHTML = '<div class="muted" style="padding:32px;text-align:center;">Нет данных</div>';
+        renderColumnToggles(columns);
         return;
     }
 
@@ -249,7 +162,7 @@ function renderTable(containerId, data, columns, isClickable, extraActions) {
 }
 
 /* =========================================================
- * РЕСАЙЗ + ПЕРЕТАСКИВАНИЕ (Ручные mouse-события)
+ * РЕСАЙЗ + ПЕРЕТАСКИВАНИЕ
  * ========================================================= */
 function makeTableResizableAndReorderable(table, customSectionKey) {
     if (!table) return;
@@ -268,7 +181,6 @@ function makeTableResizableAndReorderable(table, customSectionKey) {
             th.setAttribute('data-key', key);
         }
 
-        /* ---------- Применяем сохранённую ширину ---------- */
         var savedWidth = columnWidths[sectionKey] && columnWidths[sectionKey][key];
         if (savedWidth) {
             th.style.width = savedWidth + 'px';
@@ -285,7 +197,6 @@ function makeTableResizableAndReorderable(table, customSectionKey) {
             });
         }
 
-        /* ---------- RESIZER ---------- */
         var resizer = document.createElement('div');
         resizer.className = 'resizer';
         th.appendChild(resizer);
@@ -471,7 +382,7 @@ function getStatusMapFor(key) {
 }
 
 /* =========================================================
- * ДИНАМИЧЕСКИЙ ФИЛЬТР (без кнопок, фильтрует на лету)
+ * ДИНАМИЧЕСКИЙ ФИЛЬТР
  * ========================================================= */
 var currentFilterKey = null;
 
@@ -490,7 +401,6 @@ function openFilterPopover(event, key, label) {
         Object.keys(statusMap).forEach(function (k) { uniqueSet.add(statusMap[k]); });
     }
     currentData.forEach(function (row) {
-        if (hideDrafts && row.status === 'DRAFT') return;
         var v = row;
         key.split('.').forEach(function (k) { if (v != null) v = v[k]; });
         if (v == null) return;
@@ -588,13 +498,18 @@ function closeFilterPopover() {
 }
 
 /* =========================================================
- * Применение фильтров и поиска
+ * Применение фильтров и поиска (для ВСЕХ разделов)
  * ========================================================= */
 function applySearch() {
-    var q = document.getElementById('tableSearch').value.toLowerCase();
-    var filtered = currentData.filter(function (row) {
-        if (hideDrafts && row.status === 'DRAFT') return false;
+    if (!currentSection) return;
 
+    // Уведомления рендерятся отдельно (в core.js loadSection) — не трогаем
+    if (currentSection.type === 'notifications') return;
+
+    var searchInput = document.getElementById('tableSearch');
+    var q = searchInput ? searchInput.value.toLowerCase() : '';
+
+    var filtered = currentData.filter(function (row) {
         if (q) {
             var hasMatch = Object.keys(row).some(function (k) {
                 var v = row[k];
@@ -613,14 +528,34 @@ function applySearch() {
         }
         return true;
     });
-    filtered = sortData(filtered);
-    document.getElementById('docCount').textContent = filtered.length;
 
-    if (currentSection.code === 'SEARCH') renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, true, null);
-    else if (currentSection.type === 'task') renderTable('tableContainer', filtered, ALL_TASK_COLUMNS, true, null);
-    else if (currentSection.type === 'doc') renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, true, null);
-    else if (currentSection.type === 'admin' && currentSection.code === 'REFERENCE') renderRefTable(filtered);
-    else if (currentSection.type === 'admin' && currentSection.code === 'PERMISSIONS') {
+    filtered = sortData(filtered);
+    var countEl = document.getElementById('docCount');
+    if (countEl) countEl.textContent = filtered.length;
+
+    if (currentSection.code === 'SEARCH') {
+        renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, true, null);
+    } else if (currentSection.type === 'incoming') {
+        renderTable('tableContainer', filtered, ALL_TASK_COLUMNS, false, row => getTaskActions(row));
+    } else if (currentSection.type === 'outgoing') {
+        if (currentSection.code === 'DOCUMENTS') {
+            renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, false, row => getDocActions(row));
+        } else {
+            renderTable('tableContainer', filtered, ALL_TASK_COLUMNS, false, row => getTaskActions(row));
+        }
+    } else if (currentSection.type === 'favorite') {
+        if (currentSection.code === 'DOCUMENTS') {
+            renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, false, row => getDocActions(row));
+        } else {
+            renderTable('tableContainer', filtered, ALL_TASK_COLUMNS, false, row => getTaskActions(row));
+        }
+    } else if (currentSection.type === 'task') {
+        renderTable('tableContainer', filtered, ALL_TASK_COLUMNS, false, row => getTaskActions(row));
+    } else if (currentSection.type === 'doc') {
+        renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, true, null);
+    } else if (currentSection.type === 'admin' && currentSection.code === 'REFERENCE') {
+        renderRefTable(filtered);
+    } else if (currentSection.type === 'admin' && currentSection.code === 'PERMISSIONS') {
         if (currentPermissionMode === 'positions') {
             if (!currentPositionId) renderPositionsTable(filtered);
         } else {
