@@ -13,16 +13,30 @@
         </div>
     </div>
 
-    <!-- Модалка уведомлений -->
+    <!-- МОДАЛКА УВЕДОМЛЕНИЙ (заменяет alert) -->
     <div class="custom-modal" id="alertModal">
-        <div class="custom-modal-content" style="max-width: 400px;">
-            <h2 id="alertTitle">Уведомление</h2>
-            <p id="alertMessage" class="muted">...</p>
+        <div class="custom-modal-content" style="max-width: 420px; border-top: 4px solid var(--magenta);">
+            <div id="alertIcon" style="
+                width: 56px; height: 56px; border-radius: 50%;
+                display: flex; align-items: center; justify-content: center;
+                font-size: 26px; font-weight: 700;
+                margin: 0 auto 16px;
+                animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            "></div>
+            <h2 id="alertTitle" style="text-align:center; margin-bottom: 12px;">Уведомление</h2>
+            <p id="alertMessage" class="muted" style="text-align:center; margin-bottom: 16px; white-space: pre-line;">...</p>
             <div class="modal-actions">
-                <button class="button button--primary" onclick="document.getElementById('alertModal').classList.remove('open')">ОК</button>
+                <button class="button button--primary" id="alertOkBtn" onclick="closeAlert()" style="min-width: 120px;">ОК</button>
             </div>
         </div>
     </div>
+
+    <style>
+        @keyframes popIn {
+            0%   { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1);   opacity: 1; }
+        }
+    </style>
 
     <!-- Универсальная модалка для форм справочников -->
     <div class="custom-modal" id="formModal">
@@ -69,7 +83,6 @@
 
     <!-- МОДАЛКА МАРШРУТА (ДВЕ КОЛОНКИ, СЖАТАЯ) -->
     <style>
-        /* Встроенные стили, чтобы гарантировать 2 колонки и отсутствие скролла */
         .route-columns-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -86,9 +99,7 @@
             border-radius: 12px;
             margin-bottom: 12px;
         }
-        .compact-stage-block:last-child {
-            margin-bottom: 0;
-        }
+        .compact-stage-block:last-child { margin-bottom: 0; }
         .compact-stage-block h4 {
             margin: 0 0 10px 0;
             font-size: 13px;
@@ -98,19 +109,11 @@
             border-bottom: 1px dashed var(--border-pink, #fbcfe8);
             padding-bottom: 4px;
         }
-        .compact-stage-block .form-group {
-            margin-bottom: 8px;
-            gap: 4px;
-        }
-        .compact-stage-block .form-group label {
-            font-size: 11px;
-            color: var(--text-muted);
-        }
+        .compact-stage-block .form-group { margin-bottom: 8px; gap: 4px; }
+        .compact-stage-block .form-group label { font-size: 11px; color: var(--text-muted); }
         .compact-stage-block .form-group input,
         .compact-stage-block .form-group select {
-            padding: 6px 10px;
-            font-size: 13px;
-            height: 34px;
+            padding: 6px 10px; font-size: 13px; height: 34px;
         }
     </style>
 
@@ -130,7 +133,6 @@
             </div>
 
             <div class="route-columns-grid">
-
                 <div>
                     <div id="standardStagesBlock">
                         <div class="compact-stage-block">
@@ -158,7 +160,6 @@
                         </div>
                     </div>
 
-                    <!-- Блок бумажного документооборота -->
                     <div id="paperHistoricalBlock" style="display: none;">
                         <div class="compact-stage-block">
                             <h4>Исторические данные</h4>
@@ -174,7 +175,6 @@
                     </div>
                 </div>
 
-                <!-- ПРАВАЯ КОЛОНКА -->
                 <div>
                     <div class="compact-stage-block">
                         <h4><span id="numRegister">3</span>. Регистрация</h4>
@@ -200,7 +200,6 @@
                         </div>
                     </div>
                 </div>
-
             </div>
 
             <div class="modal-actions" style="margin-top: 16px; padding-top: 12px;">
@@ -210,14 +209,16 @@
         </div>
     </div>
 
-    <!-- Модалка подтверждения -->
+    <!-- МОДАЛКА ПОДТВЕРЖДЕНИЯ (заменяет confirm) -->
     <div class="custom-modal" id="confirmModal">
-        <div class="custom-modal-content">
+        <div class="custom-modal-content" style="max-width: 460px;">
             <h2 id="confirmTitle">Подтверждение</h2>
-            <p id="confirmMessage" class="muted" style="margin-bottom: 24px;">Вы уверены?</p>
+            <p id="confirmMessage" class="muted" style="margin-bottom: 24px; white-space: pre-line;">Вы уверены?</p>
             <div class="modal-actions">
-                <button class="button button--secondary" onclick="document.getElementById('confirmModal').classList.remove('open')">Отмена</button>
-                <button class="button button--primary" id="btnConfirmAction" style="background: #b00020; border-color: #b00020;">Да</button>
+                <button class="button button--secondary" id="btnConfirmCancel"
+                        onclick="document.getElementById('confirmModal').classList.remove('open')">Отмена</button>
+                <button class="button button--primary" id="btnConfirmAction"
+                        style="background: #b00020; border-color: #b00020;">Да</button>
             </div>
         </div>
     </div>

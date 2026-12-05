@@ -1,4 +1,3 @@
-// Управление справочниками и полномочиями (только для ADMIN).
 // ВЫБОР ТИПА СПРАВОЧНИКА
 function renderRefTypeSelector() {
     document.getElementById('refToolbar').innerHTML =
@@ -413,6 +412,11 @@ function renderUserPermissions(user, perms) {
         html += '</tbody></table>';
     }
     container.innerHTML = html;
+
+    var permTable = container.querySelector('table');
+        if (permTable) {
+            makeTableResizableAndReorderable(permTable, 'perm:user:' + user.userId);
+        }
 }
 
 async function openPositionPermissions(positionId) {
@@ -438,7 +442,6 @@ async function openPositionPermissions(positionId) {
 
 function renderPositionPermissions(position, perms) {
     var container = document.getElementById('tableContainer');
-    // Убрали код должности в скобках
     var title = position ? (position.name || 'Должность') : 'Должность';
     document.getElementById('docCount').textContent = perms.length + ' полномочий';
 
@@ -474,6 +477,11 @@ function renderPositionPermissions(position, perms) {
         html += '</tbody></table>';
     }
     container.innerHTML = html;
+
+     var permTable = container.querySelector('table');
+        if (permTable) {
+            makeTableResizableAndReorderable(permTable, 'perm:position:' + position.positionId);
+        }
 }
 
 async function openGrantPermissionModal(userId) {
