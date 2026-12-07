@@ -19,12 +19,17 @@ async function onRefTypeChange() {
 
 async function loadReferenceManagement() {
     document.getElementById('tableSearch').style.display = 'block';
+
+    renderRefTypeSelector();
+
     document.getElementById('tableContainer').innerHTML = '<div style="padding:32px;text-align:center;">Загрузка...</div>';
     try {
         var resp = await fetch('/api/admin/' + currentRefType, { headers: { 'Authorization': 'Bearer ' + token } });
         currentData = await resp.json();
         applySearch();
-    } catch (e) { showAlert('Ошибка', e.message); }
+    } catch (e) {
+        showAlert('Ошибка', e.message);
+    }
 }
 
 // ТАБЛИЦА СПРАВОЧНИКА

@@ -287,12 +287,6 @@ function renderSidebar() {
     html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Задачи</span><span>−</span></button>';
     html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
 
-    // Входящие задачи
-    html += `<button class="nav-item" data-key="incoming:TASKS" onclick="loadSection({type:'incoming', code:'TASKS'})">
-                <span>Входящие</span>
-                <span id="incomingTaskBadge" class="sidebar-badge" style="display:none;">0</span>
-             </button>`;
-
     TASKS.forEach(t => {
         html += `<button class="nav-item" data-key="task:${t.code}" onclick="loadSection({type:'task', code:'${t.code}'})">${t.name}</button>`;
     });
@@ -368,11 +362,13 @@ async function loadSection(section) {
 
     const titleEl = document.getElementById('pageTitle');
     const subtitleEl = document.getElementById('pageSubtitle');
+    const currentSectionTitleEl = document.getElementById('currentSectionTitle'); // Элемент хлебных крошек
     const refToolbar = document.getElementById('refToolbar');
     const tableContainer = document.getElementById('tableContainer');
     const tableSearch = document.getElementById('tableSearch');
     const docCountEl = document.getElementById('docCount');
 
+    // Настройка видимости тулбаров
     if (section.type === 'admin') {
         if (refToolbar) refToolbar.style.display = 'flex';
         if (tableSearch) tableSearch.style.display = 'block';
@@ -385,6 +381,8 @@ async function loadSection(section) {
     }
 
     tableContainer.innerHTML = '<div class="muted" style="padding:32px;text-align:center;">Загрузка...</div>';
+
+    // Подсветка активного пункта меню
     document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('nav-item--active'));
     const navEl = document.querySelector(`.nav-item[data-key="${section.type}:${section.code}"]`);
     if (navEl) navEl.classList.add('nav-item--active');
@@ -393,58 +391,95 @@ async function loadSection(section) {
         const headers = { 'Authorization': 'Bearer ' + token };
         let data = [];
 
+        // --- УВЕДОМЛЕНИЯ ---
         if (section.type === 'notifications') {
             titleEl.textContent = 'Уведомления';
+            if (currentSectionTitleEl) currentSectionTitleEl.textContent = 'Уведомления';
             subtitleEl.textContent = 'Центр оповещений о задачах и событиях';
             docCountEl.style.display = 'none';
 
             const notifData = await fetch('/api/notifications', { headers }).then(r => r.json());
 
-            let html = `<div style="display:flex; justify-content:flex-end; margin-bottom:16px;">
-                <button class="button button--secondary" onclick="markAllNotificationsRead()">Прочитать все</button>
-            </div>`;
+            let html = `
+                <div style="padding: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                        <h2 style="margin: 0; font-size: 20px; color: var(--text-dark);">Все уведомления</h2>
+                        <button class="button button--secondary" onclick="markAllNotificationsRead()">Прочитать все</button>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 16px; max-width: 900px; margin: 0 auto;">
+            `;
 
             if (!Array.isArray(notifData) || notifData.length === 0) {
-                html += '<div class="muted" style="padding:32px; text-align:center; border:1px dashed var(--border-pink); border-radius:16px;">У вас нет уведомлений</div>';
+                html += `
+                        <div class="muted" style="padding: 32px; text-align: center; border: 1px dashed var(--border-pink); border-radius: 16px;">
+                            У вас нет уведомлений
+                        </div>
+                `;
             } else {
                 notifData.forEach(n => {
                     const isUnread = !n.isRead;
+                    const cardStyle = `padding: 20px; border: 1px solid ${isUnread ? 'var(--magenta)' : 'var(--border-pink)'}; border-radius: 12px; background: ${isUnread ? 'var(--bg-pink-light)' : '#fff'}; box-shadow: 0 4px 12px rgba(217, 17, 105, 0.04);`;
+
                     html += `
-                        <div class="notification-card ${isUnread ? 'unread' : ''}" style="padding: 16px; border: 1px solid var(--border-pink); border-radius: 12px; margin-bottom: 12px; background: ${isUnread ? 'var(--bg-pink-light)' : '#fff'}; border-color: ${isUnread ? 'var(--magenta)' : 'var(--border-pink)'};">
-                            <div class="notification-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                                <div class="notification-title" style="font-weight:700; font-size:15px; color:var(--text-dark);">${escapeHtml(n.title)}</div>
-                                <div class="notification-date" style="font-size:12px; color:var(--text-muted);">${new Date(n.createdAt).toLocaleString('ru-RU')}</div>
+                            <div class="notification-card ${isUnread ? 'unread' : ''}" style="${cardStyle}">
+                                <div class="notification-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 16px;">
+                                    <div class="notification-title" style="font-weight: 700; font-size: 16px; color: var(--text-dark); line-height: 1.3;">
+                                        ${escapeHtml(n.title)}
+                                    </div>
+                                    <div class="notification-date" style="font-size: 13px; color: var(--text-muted); white-space: nowrap;">
+                                        ${new Date(n.createdAt).toLocaleString('ru-RU')}
+                                    </div>
+                                </div>
+                                <div class="notification-text" style="font-size: 14px; color: var(--text-dark); margin-bottom: 16px; line-height: 1.5;">
+                                    ${escapeHtml(n.message || '')}
+                                </div>
+                                <div class="notification-actions" style="display: flex; gap: 12px; align-items: center;">
+                                    ${isUnread ? `
+                                        <button class="button button--secondary" style="padding: 6px 16px; height: 32px; font-size: 13px;" onclick="markNotifRead(${n.notificationId})">
+                                            Отметить прочитанным
+                                        </button>
+                                    ` : ''}
+                                    ${n.documentId ? `
+                                        <button class="button button--primary" style="padding: 6px 16px; height: 32px; font-size: 13px;" onclick="openDocumentView(${n.documentId})">
+                                            Перейти к документу
+                                        </button>
+                                    ` : ''}
+                                </div>
                             </div>
-                            <div class="notification-text" style="font-size:14px; color:var(--text-dark); margin-bottom:12px;">${escapeHtml(n.message || '')}</div>
-                            <div class="notification-actions" style="display:flex; gap:12px; align-items:center;">
-                                ${isUnread ? `<button class="button button--secondary" style="padding: 4px 12px; height:28px; font-size:12px;" onclick="markNotifRead(${n.notificationId})">Отметить прочитанным</button>` : ''}
-                                ${n.documentId ? `<button class="button button--primary" style="padding: 4px 12px; height:28px; font-size:12px;" onclick="openDocumentView(${n.documentId})">Перейти к документу</button>` : ''}
-                            </div>
-                        </div>
                     `;
                 });
             }
+
+            html += `
+                    </div>
+                </div>
+            `;
             tableContainer.innerHTML = html;
             return;
         }
 
         docCountEl.style.display = 'block';
 
+        // --- ВХОДЯЩИЕ ЗАДАЧИ ---
         if (section.type === 'incoming' && section.code === 'TASKS') {
             titleEl.textContent = 'Входящие задачи';
+            if (currentSectionTitleEl) currentSectionTitleEl.textContent = 'Входящие задачи';
             subtitleEl.textContent = 'Задачи, назначенные на вас';
             data = await fetch('/api/documents/tasks?action=ALL', { headers }).then(r => r.json());
             if (!Array.isArray(data)) data = [];
             currentData = data;
             applySearch();
 
+        // --- ИСХОДЯЩИЕ ---
         } else if (section.type === 'outgoing') {
+            let title = section.code === 'DOCUMENTS' ? 'Исходящие документы' : 'Исходящие задачи';
+            titleEl.textContent = title;
+            if (currentSectionTitleEl) currentSectionTitleEl.textContent = title;
+
             if (section.code === 'DOCUMENTS') {
-                titleEl.textContent = 'Исходящие документы';
                 subtitleEl.textContent = 'Документы, где вы автор';
                 data = await fetch('/api/outgoing/documents', { headers }).then(r => r.json());
             } else {
-                titleEl.textContent = 'Исходящие задачи';
                 subtitleEl.textContent = 'Задачи по вашим документам';
                 data = await fetch('/api/outgoing/tasks', { headers }).then(r => r.json());
             }
@@ -452,32 +487,46 @@ async function loadSection(section) {
             currentData = data;
             applySearch();
 
+        // --- ИЗБРАННОЕ ---
         } else if (section.type === 'favorite') {
+            let title = section.code === 'DOCUMENTS' ? 'Избранные документы' : 'Избранные задачи';
+            titleEl.textContent = title;
+            if (currentSectionTitleEl) currentSectionTitleEl.textContent = title;
+            subtitleEl.textContent = '';
+
             if (section.code === 'DOCUMENTS') {
-                titleEl.textContent = 'Избранные документы';
-                subtitleEl.textContent = '';
                 data = await fetch('/api/favorites/documents', { headers }).then(r => r.json());
             } else {
-                titleEl.textContent = 'Избранные задачи';
-                subtitleEl.textContent = '';
                 data = await fetch('/api/favorites/tasks', { headers }).then(r => r.json());
             }
             if (!Array.isArray(data)) data = [];
             currentData = data;
             applySearch();
 
+        // --- ЗАДАЧИ (СОГЛАСОВАНИЕ, ПОДПИСАНИЕ и т.д.) ---
         } else if (section.type === 'task') {
             const taskInfo = TASKS.find(t => t.code === section.code);
-            titleEl.textContent = taskInfo ? taskInfo.name : 'Задачи';
+            const displayTitle = taskInfo ? taskInfo.name : 'Задачи';
+
+            titleEl.textContent = displayTitle;
+            if (currentSectionTitleEl) currentSectionTitleEl.textContent = displayTitle;
             subtitleEl.textContent = '';
+
             data = await fetch(`/api/documents/tasks?action=${taskInfo?.action || 'ALL'}`, { headers }).then(r => r.json());
             if (!Array.isArray(data)) data = [];
             currentData = data;
             applySearch();
 
+        // --- ДОКУМЕНТЫ (КАТЕГОРИИ) ---
         } else if (section.type === 'doc') {
-            titleEl.textContent = section.code;
+            // Ищем реальное название категории по её коду в массиве CATEGORIES
+            const category = CATEGORIES.find(c => c.code === section.code);
+            const displayTitle = category ? category.name : section.code;
+
+            titleEl.textContent = displayTitle;
+            if (currentSectionTitleEl) currentSectionTitleEl.textContent = displayTitle;
             subtitleEl.textContent = '';
+
             data = await fetch('/api/documents/my?type=' + encodeURIComponent(section.code), { headers }).then(r => r.json());
             if (!Array.isArray(data)) data = [];
             data = data.map(function (d) {
@@ -490,14 +539,17 @@ async function loadSection(section) {
             currentData = data;
             applySearch();
 
+        // --- АДМИНИСТРИРОВАНИЕ ---
         } else if (section.type === 'admin') {
             if (section.code === 'REFERENCE') {
                 titleEl.textContent = 'Управление справочниками';
+                if (currentSectionTitleEl) currentSectionTitleEl.textContent = 'Управление справочниками';
                 subtitleEl.textContent = '';
                 loadReferenceManagement();
                 return;
             } else {
                 titleEl.textContent = 'Управление полномочиями';
+                if (currentSectionTitleEl) currentSectionTitleEl.textContent = 'Управление полномочиями';
                 subtitleEl.textContent = '';
                 loadPermissionManagement();
                 return;

@@ -69,6 +69,8 @@ function applyDashboardOrder() {
     });
 
     savedOrder.forEach(function (key) {
+        // Игнорируем таблицу сотрудников, она всегда должна быть внизу
+        if (key === 'employees') return;
         if (elements[key]) {
             container.appendChild(elements[key]);
         }
@@ -140,6 +142,20 @@ async function showDashboard() {
     document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.remove('nav-item--active'); });
     closeViewSidebar();
     closeFilterPopover();
+
+    // --- Перемещаем таблицу сотрудников вниз, отдельно от сетки виджетов ---
+    var empContainer = document.getElementById('employeesTableContainer');
+    var dashboardView = document.getElementById('dashboardView');
+    var widgetsContainer = document.getElementById('dashboardWidgetsContainer');
+    if (empContainer && dashboardView && widgetsContainer) {
+        if (empContainer.parentNode !== dashboardView) {
+            dashboardView.appendChild(empContainer);
+        }
+        empContainer.style.marginTop = '24px';
+        empContainer.style.width = '100%';
+        empContainer.style.gridColumn = '1 / -1';
+    }
+    // -----------------------------------------------------------------------
 
     applyDashboardOrder();
     applyDashboardVisibility();

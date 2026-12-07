@@ -225,16 +225,20 @@
     <!-- МОДАЛКА УВЕДОМЛЕНИЙ -->
     <div class="custom-modal" id="notificationsModal">
         <div class="custom-modal-content" style="max-width: 500px; padding: 0; display: flex; flex-direction: column; max-height: 80vh;">
+
             <div style="padding: 20px 24px; border-bottom: 1px solid var(--border-pink); display: flex; justify-content: space-between; align-items: center;">
                 <h2 style="margin: 0; font-size: 20px;">Уведомления</h2>
                 <button class="custom-modal-close" style="position: static; font-size: 24px;" onclick="closeNotificationsModal()">×</button>
             </div>
+
             <div id="notificationsList" style="overflow-y: auto; flex-grow: 1; background: #fff;">
                 <div class="muted" style="padding: 32px; text-align: center;">Загрузка...</div>
             </div>
+
             <div style="padding: 16px 24px; border-top: 1px solid var(--border-pink); text-align: right; background: var(--bg-milk); border-radius: 0 0 16px 16px;">
                 <button class="button button--secondary" onclick="markAllNotificationsRead()">Прочитать все</button>
             </div>
+
         </div>
     </div>
 </th:block>

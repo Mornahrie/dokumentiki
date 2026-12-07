@@ -87,7 +87,6 @@
 
                         <div class="form-group">
                             <label style="color: var(--magenta);">Название документа (формируется автоматически)</label>
-                            <!-- Убрали value, теперь оно пустое -->
                             <input type="text" id="title" disabled value="Будет сформировано автоматически..." style="background: var(--bg-milk); border-color: transparent; font-weight: 500;">
                         </div>
 
@@ -98,16 +97,14 @@
 
                         <div class="form-group">
                             <label>Категория *</label>
-                            <!-- Добавили вызов updateGeneratedTitle() -->
-                            <select id="categoryId" onchange="onCreateCategoryChange(); updateGeneratedTitle();" required>
+                            <select id="categoryId" onchange="onCreateCategoryChange(); updateGeneratedTitle(); filterNomenclatures();" required>
                                 <option value="">— Загрузка... —</option>
                             </select>
                         </div>
 
                         <div class="form-group">
                             <label>Тип документа *</label>
-                            <!-- Добавили вызов updateGeneratedTitle() -->
-                            <select id="typeId" onchange="updateGeneratedTitle()" required>
+                            <select id="typeId" onchange="updateGeneratedTitle(); filterNomenclatures();" required>
                                 <option value="">— Сначала выберите категорию —</option>
                             </select>
                         </div>
@@ -115,7 +112,7 @@
                         <div class="form-group">
                             <label>Номенклатура дел *</label>
                             <select id="nomenclatureId" required>
-                                <option value="">— Загрузка... —</option>
+                                <option value="">— Сначала выберите категорию и тип —</option>
                             </select>
                         </div>
                     </div>
@@ -149,7 +146,6 @@
     // ЛОГИКА ДИНАМИЧЕСКОГО НАЗВАНИЯ ДОКУМЕНТА
     // ==========================================
 
-    // Функция для получения короткого имени (Иванов И. И.)
     function getShortName() {
         var fullName = localStorage.getItem('fullName') || 'Пользователь';
         var parts = fullName.trim().split(/\s+/);
@@ -161,7 +157,6 @@
         return fullName;
     }
 
-    // Функция обновления поля Title
     function updateGeneratedTitle() {
         var catSelect = document.getElementById('categoryId');
         var typeSelect = document.getElementById('typeId');
@@ -170,7 +165,6 @@
         var catName = '';
         var typeName = '';
 
-        // Берем текст выбранной опции, если она не является плейсхолдером
         if (catSelect.selectedIndex > 0) {
             catName = catSelect.options[catSelect.selectedIndex].text;
         }
@@ -178,7 +172,6 @@
             typeName = typeSelect.options[typeSelect.selectedIndex].text;
         }
 
-        // Если выбраны и категория, и тип — формируем красивую строку
         if (catName && typeName) {
             var authorShort = getShortName();
             var generated = catName + ' ' + typeName + ' от ' + authorShort;
@@ -189,11 +182,50 @@
     }
 
     // ==========================================
-    // ЗАГРУЗКА СПРАВОЧНИКОВ И ОСТАЛЬНАЯ ЛОГИКА
+    // ФИЛЬТРАЦИЯ НОМЕНКЛАТУРЫ
     // ==========================================
+    function filterNomenclatures() {
+        var catId = parseInt(document.getElementById('categoryId').value);
+        var typeId = parseInt(document.getElementById('typeId').value);
+        var nomSelect = document.getElementById('nomenclatureId');
 
+        // Если категория или тип не выбраны — показываем заглушку
+        if (!catId || !typeId) {
+            nomSelect.innerHTML = '<option value="">— Сначала выберите категорию и тип —</option>';
+            return;
+        }
+
+        // ID подразделения пользователя (если оно сохраняется при входе в систему)
+        var currentDeptId = parseInt(localStorage.getItem('departmentId'));
+
+        var filtered = allNomenclatures.filter(function(n) {
+            // 1. Проверка по категории
+            var matchCat = (n.categoryId === catId) || (n.category && n.category.categoryId === catId);
+
+            // 2. Проверка по типу документа (учитываем разные названия полей на бэкенде)
+            var matchType = (n.documentTypeId === typeId) ||
+                            (n.typeId === typeId) ||
+                            (n.documentType && n.documentType.documentTypeId === typeId);
+
+            // 3. Проверка по подразделению
+            // Если у пользователя есть departmentId, фильтруем. Если нет — показываем все.
+            var matchDept = !currentDeptId || (n.departmentId === currentDeptId);
+
+            return matchCat && matchType && matchDept;
+        });
+
+        if (filtered.length === 0) {
+            nomSelect.innerHTML = '<option value="">— Нет подходящей номенклатуры —</option>';
+        } else {
+            nomSelect.innerHTML = '<option value="">— Выберите номенклатуру дел —</option>' +
+                filtered.map(n => `<option value="${n.nomenclatureId}">${escapeHtml(n.caseCode)} — ${escapeHtml(n.title)}</option>`).join('');
+        }
+    }
+
+    // ==========================================
+    // ЗАГРУЗКА СПРАВОЧНИКОВ
+    // ==========================================
     document.addEventListener('DOMContentLoaded', async function () {
-        // Сразу обновляем заголовок (чтобы подставилось имя)
         updateGeneratedTitle();
 
         try {
@@ -212,9 +244,8 @@
             catSelect.innerHTML = '<option value="">— Выберите категорию —</option>' +
                 allCategories.map(c => `<option value="${c.categoryId}">${escapeHtml(c.name)}</option>`).join('');
 
-            var nomSelect = document.getElementById('nomenclatureId');
-            nomSelect.innerHTML = '<option value="">— Выберите номенклатуру дел —</option>' +
-                allNomenclatures.map(n => `<option value="${n.nomenclatureId}">${escapeHtml(n.caseCode)} — ${escapeHtml(n.title)}</option>`).join('');
+            // Инициализируем список номенклатур пустым (фильтрация произойдет при выборе)
+            filterNomenclatures();
 
         } catch (e) {
             showAlert('Ошибка', 'Не удалось загрузить справочники: ' + e.message);
@@ -240,6 +271,9 @@
             filteredTypes.map(t => `<option value="${t.documentTypeId}">${escapeHtml(t.name)}</option>`).join('');
     }
 
+    // ==========================================
+    // РАБОТА С ФАЙЛАМИ И СОХРАНЕНИЕ
+    // ==========================================
     function handleFileSelect() {
         var input = document.getElementById('fileInput');
         var list = document.getElementById('fileList');

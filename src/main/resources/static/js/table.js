@@ -534,7 +534,8 @@ function applySearch() {
     if (countEl) countEl.textContent = filtered.length;
 
     if (currentSection.code === 'SEARCH') {
-        renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, true, null);
+        // Глобальный поиск — добавляем действия (звездочку и открытие)
+        renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, false, row => getDocActions(row));
     } else if (currentSection.type === 'incoming') {
         renderTable('tableContainer', filtered, ALL_TASK_COLUMNS, false, row => getTaskActions(row));
     } else if (currentSection.type === 'outgoing') {
@@ -552,7 +553,8 @@ function applySearch() {
     } else if (currentSection.type === 'task') {
         renderTable('tableContainer', filtered, ALL_TASK_COLUMNS, false, row => getTaskActions(row));
     } else if (currentSection.type === 'doc') {
-        renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, true, null);
+        // Категории документов — добавляем действия (звездочку и открытие)
+        renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, false, row => getDocActions(row));
     } else if (currentSection.type === 'admin' && currentSection.code === 'REFERENCE') {
         renderRefTable(filtered);
     } else if (currentSection.type === 'admin' && currentSection.code === 'PERMISSIONS') {
