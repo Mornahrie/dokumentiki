@@ -185,42 +185,57 @@
     // ФИЛЬТРАЦИЯ НОМЕНКЛАТУРЫ
     // ==========================================
     function filterNomenclatures() {
-        var catId = parseInt(document.getElementById('categoryId').value);
-        var typeId = parseInt(document.getElementById('typeId').value);
-        var nomSelect = document.getElementById('nomenclatureId');
+    var catId = parseInt(document.getElementById('categoryId').value);
+    var typeId = parseInt(document.getElementById('typeId').value);
+    var nomSelect = document.getElementById('nomenclatureId');
 
-        // Если категория или тип не выбраны — показываем заглушку
-        if (!catId || !typeId) {
-            nomSelect.innerHTML = '<option value="">— Сначала выберите категорию и тип —</option>';
-            return;
-        }
-
-        // ID подразделения пользователя (если оно сохраняется при входе в систему)
-        var currentDeptId = parseInt(localStorage.getItem('departmentId'));
-
-        var filtered = allNomenclatures.filter(function(n) {
-            // 1. Проверка по категории
-            var matchCat = (n.categoryId === catId) || (n.category && n.category.categoryId === catId);
-
-            // 2. Проверка по типу документа (учитываем разные названия полей на бэкенде)
-            var matchType = (n.documentTypeId === typeId) ||
-                            (n.typeId === typeId) ||
-                            (n.documentType && n.documentType.documentTypeId === typeId);
-
-            // 3. Проверка по подразделению
-            // Если у пользователя есть departmentId, фильтруем. Если нет — показываем все.
-            var matchDept = !currentDeptId || (n.departmentId === currentDeptId);
-
-            return matchCat && matchType && matchDept;
-        });
-
-        if (filtered.length === 0) {
-            nomSelect.innerHTML = '<option value="">— Нет подходящей номенклатуры —</option>';
-        } else {
-            nomSelect.innerHTML = '<option value="">— Выберите номенклатуру дел —</option>' +
-                filtered.map(n => `<option value="${n.nomenclatureId}">${escapeHtml(n.caseCode)} — ${escapeHtml(n.title)}</option>`).join('');
-        }
+    if (!catId || !typeId) {
+        nomSelect.innerHTML = '<option value="">— Сначала выберите категорию и тип —</option>';
+        return;
     }
+
+    var rawDept = localStorage.getItem('departmentId');
+    var parsedDept = rawDept ? parseInt(rawDept) : NaN;
+    var hasDeptFilter = !isNaN(parsedDept) && parsedDept > 0;
+
+    var filtered = allNomenclatures.filter(function (n) {
+        var nCatId = null;
+        if (n.categoryId != null) nCatId = Number(n.categoryId);
+        else if (n.category && n.category.categoryId != null) nCatId = Number(n.category.categoryId);
+        if (nCatId !== catId) return false;
+
+        var nTypeId = null;
+        if (n.documentTypeId != null) nTypeId = Number(n.documentTypeId);
+        else if (n.typeId != null) nTypeId = Number(n.typeId);
+        else if (n.type && n.type.documentTypeId != null) nTypeId = Number(n.type.documentTypeId);
+        else if (n.documentType && n.documentType.documentTypeId != null) nTypeId = Number(n.documentType.documentTypeId);
+        if (nTypeId !== typeId) return false;
+
+        if (hasDeptFilter) {
+            var nDeptId = null;
+            if (n.departmentId != null) nDeptId = Number(n.departmentId);
+            else if (n.department && n.department.departmentId != null) nDeptId = Number(n.department.departmentId);
+            else if (n.nomenclature && n.nomenclature.department && n.nomenclature.department.departmentId != null) {
+                nDeptId = Number(n.nomenclature.department.departmentId);
+            }
+            if (nDeptId !== null && nDeptId !== parsedDept) return false;
+        }
+
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        nomSelect.innerHTML = '<option value="">— Нет подходящей номенклатуры —</option>';
+    } else {
+        nomSelect.innerHTML = '<option value="">— Выберите номенклатуру дел —</option>' +
+            filtered.map(function (n) {
+                var val = n.caseId != null ? n.caseId
+                        : (n.nomenclatureId != null ? n.nomenclatureId
+                        : (n.nomenclature && n.nomenclature.nomenclatureId != null ? n.nomenclature.nomenclatureId : ''));
+                return '<option value="' + val + '">' + escapeHtml(n.caseCode) + ' — ' + escapeHtml(n.title) + '</option>';
+            }).join('');
+    }
+}
 
     // ==========================================
     // ЗАГРУЗКА СПРАВОЧНИКОВ
@@ -253,23 +268,30 @@
     });
 
     function onCreateCategoryChange() {
-        var catId = parseInt(document.getElementById('categoryId').value);
-        var typeSelect = document.getElementById('typeId');
+    var catId = parseInt(document.getElementById('categoryId').value);
+    var typeSelect = document.getElementById('typeId');
 
-        if (!catId) {
-            typeSelect.innerHTML = '<option value="">— Сначала выберите категорию —</option>';
-            return;
-        }
-
-        var filteredTypes = allDocTypes.filter(t => t.category && t.category.categoryId === catId);
-        if (!filteredTypes.length) {
-            typeSelect.innerHTML = '<option value="">— Нет типов для этой категории —</option>';
-            return;
-        }
-
-        typeSelect.innerHTML = '<option value="">— Выберите тип —</option>' +
-            filteredTypes.map(t => `<option value="${t.documentTypeId}">${escapeHtml(t.name)}</option>`).join('');
+    if (!catId) {
+        typeSelect.innerHTML = '<option value="">— Сначала выберите категорию —</option>';
+        return;
     }
+
+    var filteredTypes = allDocTypes.filter(function (t) {
+        var tCatId = t.categoryId != null ? Number(t.categoryId)
+                   : (t.category && t.category.categoryId != null ? Number(t.category.categoryId) : null);
+        return tCatId === catId;
+    });
+
+    if (!filteredTypes.length) {
+        typeSelect.innerHTML = '<option value="">— Нет типов для этой категории —</option>';
+        return;
+    }
+
+    typeSelect.innerHTML = '<option value="">— Выберите тип —</option>' +
+        filteredTypes.map(function (t) {
+            return '<option value="' + t.documentTypeId + '">' + escapeHtml(t.name) + '</option>';
+        }).join('');
+}
 
     // ==========================================
     // РАБОТА С ФАЙЛАМИ И СОХРАНЕНИЕ

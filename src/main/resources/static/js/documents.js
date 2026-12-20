@@ -488,6 +488,16 @@ async function openDocumentView(id) {
         var docViewTitleEl = document.getElementById('docViewTitle');
         if (docViewTitleEl) docViewTitleEl.textContent = doc.title || 'Документ';
 
+        // === ОБНОВЛЕНИЕ КНОПКИ ИЗБРАННОГО ===
+        var favBtn = document.getElementById('btnFavoriteDoc');
+        if (favBtn) {
+            var isFav = favoriteDocIds.has(id);
+            favBtn.innerHTML = isFav ? '★ В избранном' : '☆ В избранное';
+            favBtn.classList.toggle('is-favorite', isFav);
+            favBtn.style.display = 'inline-block';
+        }
+        // =====================================
+
         var authorId  = (doc.author && doc.author.userId != null)
                         ? Number(doc.author.userId) : null;
         var myId      = (currentUserId != null) ? Number(currentUserId) : null;
@@ -648,6 +658,21 @@ async function openDocumentView(id) {
             '<tr><td colspan="5" style="text-align:center;color:#b00020;">Ошибка загрузки истории</td></tr>';
     }
 }
+
+// === НОВАЯ ФУНКЦИЯ ДЛЯ ПЕРЕКЛЮЧЕНИЯ ИЗБРАННОГО ИЗ КАРТОЧКИ ===
+async function toggleFavoriteFromDocView() {
+    var btn = document.getElementById('btnFavoriteDoc');
+    if (!btn || !currentDocId) return;
+
+    // Вызываем стандартную функцию из core.js
+    await toggleFavorite('doc', currentDocId, btn);
+
+    // Переопределяем текст кнопки, так как core.js ставит только звездочку
+    var isFav = favoriteDocIds.has(currentDocId);
+    btn.innerHTML = isFav ? '★ В избранном' : '☆ В избранное';
+    btn.classList.toggle('is-favorite', isFav);
+}
+// ==============================================================
 
 function renderHistoryTable(history) {
     var tbody = document.getElementById('historyTableBody');

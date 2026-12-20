@@ -284,7 +284,10 @@ public class DocumentController {
         if (body.get("typeId") == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Тип документа обязателен"));
         }
-        if (body.get("nomenclatureId") == null) {
+
+        Object nomIdObj = body.get("nomenclatureId");
+        if (nomIdObj == null) nomIdObj = body.get("caseId");
+        if (nomIdObj == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Номенклатура дел обязательна"));
         }
 
@@ -292,8 +295,10 @@ public class DocumentController {
                 .orElseThrow(() -> new IllegalArgumentException("Категория не найдена"));
         DocType type = docTypeRepository.findById(asLong(body.get("typeId")))
                 .orElseThrow(() -> new IllegalArgumentException("Тип не найден"));
-        NomenclatureCase nomCase = nomenclatureCaseRepository.findById(asLong(body.get("nomenclatureId")))
-                .orElseThrow(() -> new IllegalArgumentException("Номенклатура дел не найдена"));
+        NomenclatureCase nomCase = resolveNomenclatureCase(nomIdObj);
+        if (nomCase == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Номенклатура дел не найдена"));
+        }
 
         if (type.getCategory() == null
                 || !type.getCategory().getCategoryId().equals(category.getCategoryId())) {
@@ -386,9 +391,10 @@ public class DocumentController {
         doc.setCategory(newCategory);
         doc.setDocumentType(newType);
 
-        if (body.containsKey("nomenclatureId") && body.get("nomenclatureId") != null) {
-            NomenclatureCase nomCase = nomenclatureCaseRepository
-                    .findById(asLong(body.get("nomenclatureId"))).orElse(null);
+        Object nomIdObj = body.get("nomenclatureId");
+        if (nomIdObj == null) nomIdObj = body.get("caseId");
+        if (nomIdObj != null) {
+            NomenclatureCase nomCase = resolveNomenclatureCase(nomIdObj);
             if (nomCase == null) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Номенклатура не найдена"));
             }
@@ -1191,6 +1197,18 @@ public class DocumentController {
         if (registerRoute == null) return true;
         boolean isAdmin = "ADMIN".equals(user.getBaseRole().getCode());
         return isAdmin || registerRoute.getAssignedUser().getUserId().equals(user.getUserId());
+    }
+
+    private NomenclatureCase resolveNomenclatureCase(Object rawId) {
+        Long id = asLong(rawId);
+        if (id == null) return null;
+        Optional<NomenclatureCase> byCase = nomenclatureCaseRepository.findById(id);
+        if (byCase.isPresent()) return byCase.get();
+        return nomenclatureCaseRepository.findAll().stream()
+                .filter(c -> c.getNomenclature() != null
+                        && id.equals(c.getNomenclature().getNomenclatureId()))
+                .findFirst()
+                .orElse(null);
     }
 
     private boolean hasPermission(User user, String actionCode, Document doc) {

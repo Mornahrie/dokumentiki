@@ -8,6 +8,10 @@
       <h1 id="docViewTitle" style="margin: 0; font-size: 24px;"></h1>
     </div>
     <div style="display: flex; gap: 12px;">
+      <button class="button button--secondary"
+              id="btnFavoriteDoc"
+              onclick="toggleFavoriteFromDocView()">☆ В избранное</button>
+
       <button class="button button--primary"
               id="btnCreateRoute"
               onclick="openRouteModalForExisting(currentDocId)"
