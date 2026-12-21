@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -24,6 +25,36 @@ public class AdminController {
 
     private static final Logger logger = LoggerFactory.getLogger(AdminController.class);
     private static final String DEFAULT_PASSWORD = "12345678";
+    private static final String ADMIN_ROLE_CODE = "ADMIN";
+
+    private static final Set<String> LOCKED_ROLE_CODES = Set.of(
+            "ADMIN", "EMPLOYEE", "MANAGER", "HEAD"
+    );
+
+    private static final Set<String> LOCKED_ACTION_CODES = Set.of(
+            "CREATE", "EDIT", "ROUTE", "ADD_FILE", "READ",
+            "APPROVE", "SIGN", "REGISTER", "REVIEW", "EXECUTE",
+            "REJECT", "REDIRECT"
+    );
+
+    private static final Set<String> LOCKED_STAGE_CODES = Set.of(
+            "AUTHOR", "APPROVAL", "SIGNING", "REGISTRATION",
+            "REVIEW", "EXECUTION", "AWARENESS"
+    );
+
+    private static final Set<String> LOCKED_PERMISSION_CODES = Set.of(
+            "APPROVE_DOCUMENT", "SIGN_DOCUMENT", "REGISTER_DOCUMENT",
+            "REVIEW_DOCUMENT", "EXECUTE_DOCUMENT", "VIEW_DOCUMENT"
+    );
+
+    private static final Set<String> LOCKED_CATEGORY_CODES = Set.of(
+            "ORGANIZATIONAL", "ADMINISTRATIVE", "INFO_REFERENCE",
+            "CONTRACTUAL", "PROTOCOLS"
+    );
+
+    private static final Set<String> LOCKED_POSITION_CODES = Set.of(
+            "EMPLOYEE", "SECTOR_HEAD", "DEPARTMENT_HEAD", "REGISTRAR", "DIRECTOR"
+    );
 
     private final UserRepository userRepository;
     private final BaseRoleRepository baseRoleRepository;
@@ -80,6 +111,44 @@ public class AdminController {
         this.docFileRepository = docFileRepository;
     }
 
+    private boolean isCodeLocked(Set<String> locked, String code) {
+        return code != null && locked.contains(code);
+    }
+
+    private boolean isCodeChangeForbidden(Set<String> locked, String currentCode, String newCode) {
+        return currentCode != null
+                && locked.contains(currentCode)
+                && !Objects.equals(currentCode, newCode);
+    }
+
+    private ResponseEntity<?> codeLockedError(String entityName) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("error", "Код системной записи (" + entityName + ") изменять нельзя"));
+    }
+
+    private ResponseEntity<?> deleteLockedError(String entityName) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("error", "Системную запись (" + entityName + ") удалять нельзя"));
+    }
+
+    private long countOtherActiveAdmins(Long excludeUserId) {
+        return userRepository.findByIsActiveTrue().stream()
+                .filter(u -> u.getBaseRole() != null
+                        && ADMIN_ROLE_CODE.equals(u.getBaseRole().getCode())
+                        && !u.getUserId().equals(excludeUserId))
+                .count();
+    }
+
+    private boolean readBool(Object value) {
+        if (value instanceof Boolean b) return b;
+        if (value == null) return false;
+        String s = value.toString().trim().toLowerCase();
+        return "true".equals(s) || "1".equals(s) || "да".equals(s);
+    }
+
+    /* ============================================================
+     * USERS
+     * ============================================================ */
     @GetMapping("/users")
     public ResponseEntity<?> getAllUsers() {
         return ResponseEntity.ok(userRepository.findAllByOrderByLastNameAscFirstNameAsc());
@@ -127,19 +196,50 @@ public class AdminController {
         }
         if (body.containsKey("positionId"))
             user.setPosition(positionRepository.findById(asLong(body.get("positionId"))).orElseThrow());
-        if (body.containsKey("roleCode"))
-            user.setBaseRole(baseRoleRepository.findByCode(body.get("roleCode").toString()).orElseThrow());
+
+        if (body.containsKey("roleCode")) {
+            String newRole = body.get("roleCode").toString();
+            if (user.getBaseRole() != null
+                    && ADMIN_ROLE_CODE.equals(user.getBaseRole().getCode())
+                    && !ADMIN_ROLE_CODE.equals(newRole)
+                    && Boolean.TRUE.equals(user.getIsActive())
+                    && countOtherActiveAdmins(id) == 0) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Нельзя снять роль ADMIN с последнего активного администратора"));
+            }
+            user.setBaseRole(baseRoleRepository.findByCode(newRole).orElseThrow());
+        }
+
+        if (body.containsKey("isActive")) {
+            boolean newActive = readBool(body.get("isActive"));
+            if (!newActive
+                    && user.getBaseRole() != null
+                    && ADMIN_ROLE_CODE.equals(user.getBaseRole().getCode())
+                    && Boolean.TRUE.equals(user.getIsActive())
+                    && countOtherActiveAdmins(id) == 0) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Нельзя деактивировать последнего активного администратора"));
+            }
+            user.setIsActive(newActive);
+        }
+
         userRepository.save(user);
         return ResponseEntity.ok(user);
     }
 
-    /**
-     * Удаление пользователя: если есть связанные данные — деактивируем, иначе удаляем полностью.
-     */
     @DeleteMapping("/users/{id}")
     @Transactional
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
         User user = userRepository.findById(id).orElseThrow();
+
+        if (user.getBaseRole() != null
+                && ADMIN_ROLE_CODE.equals(user.getBaseRole().getCode())
+                && Boolean.TRUE.equals(user.getIsActive())
+                && countOtherActiveAdmins(id) == 0) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Нельзя удалить или деактивировать последнего активного администратора"));
+        }
+
         boolean hasRelated =
                 !documentRepository.findByAuthorUserId(id).isEmpty()
                         || !docRouteRepository.findByAssignedUserUserId(id).isEmpty()
@@ -155,6 +255,26 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Пользователь удалён полностью"));
     }
 
+    @PostMapping("/users/{id}/reset-password")
+    @Transactional
+    public ResponseEntity<?> resetUserPassword(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        User user = userRepository.findById(id).orElseThrow();
+        String newPassword = body.get("newPassword") == null ? null : body.get("newPassword").toString();
+        if (newPassword == null || newPassword.length() < 8) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Пароль должен быть не менее 8 символов"));
+        }
+        user.setPasswordHash(encoder.encode(newPassword));
+        user.setIsTemporaryPassword(true);
+        user.setPasswordChangedAt(LocalDateTime.now());
+        userRepository.save(user);
+        logger.info("Админ сбросил пароль пользователю ID={}", id);
+        return ResponseEntity.ok(Map.of("message", "Пароль успешно сброшен"));
+    }
+
+    /* ============================================================
+     * USER PERMISSIONS
+     * ============================================================ */
     @GetMapping("/users/{id}/permissions")
     @Transactional(readOnly = true)
     public ResponseEntity<?> getUserPermissions(@PathVariable Long id) {
@@ -240,6 +360,9 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Полномочие отозвано"));
     }
 
+    /* ============================================================
+     * POSITION PERMISSIONS
+     * ============================================================ */
     @GetMapping("/positions/{id}/permissions")
     @Transactional(readOnly = true)
     public ResponseEntity<?> getPositionPermissions(@PathVariable Long id) {
@@ -317,18 +440,100 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Полномочие отозвано"));
     }
 
-    @GetMapping("/permissions")    public ResponseEntity<?> getAllPermissions() { return ResponseEntity.ok(permissionRepository.findAll()); }
-    @GetMapping("/positions")      public ResponseEntity<?> getPositions()      { return ResponseEntity.ok(positionRepository.findAll()); }
-    @GetMapping("/base-roles")     public ResponseEntity<?> getBaseRoles()      { return ResponseEntity.ok(baseRoleRepository.findAll()); }
-    @GetMapping("/departments")    public ResponseEntity<?> getDepartments()    { return ResponseEntity.ok(departmentRepository.findAll()); }
-    @GetMapping("/sectors")        public ResponseEntity<?> getSectors()        { return ResponseEntity.ok(sectorRepository.findAllByOrderByNameAsc()); }
-    @GetMapping("/doc-actions")    public ResponseEntity<?> getDocActions()     { return ResponseEntity.ok(docActionRepository.findAll()); }
-    @GetMapping("/route-stages")   public ResponseEntity<?> getRouteStages()    { return ResponseEntity.ok(routeStageRepository.findAll()); }
+    /* ============================================================
+     * СПРАВОЧНИКИ — GET (с флагом codeLocked)
+     * ============================================================ */
+    @GetMapping("/permissions")
+    public ResponseEntity<?> getAllPermissions() {
+        List<Map<String, Object>> result = permissionRepository.findAll().stream().map(p -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("permissionId", p.getPermissionId());
+            m.put("code", p.getCode());
+            m.put("name", p.getName());
+            m.put("description", p.getDescription());
+            m.put("codeLocked", isCodeLocked(LOCKED_PERMISSION_CODES, p.getCode()));
+            return m;
+        }).toList();
+        return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/positions")
+    public ResponseEntity<?> getPositions() {
+        List<Map<String, Object>> result = positionRepository.findAll().stream().map(p -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("positionId", p.getPositionId());
+            m.put("code", p.getCode());
+            m.put("name", p.getName());
+            m.put("codeLocked", isCodeLocked(LOCKED_POSITION_CODES, p.getCode()));
+            return m;
+        }).toList();
+        return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/base-roles")
+    public ResponseEntity<?> getBaseRoles() {
+        List<Map<String, Object>> result = baseRoleRepository.findAll().stream().map(r -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("baseRoleId", r.getBaseRoleId());
+            m.put("code", r.getCode());
+            m.put("name", r.getName());
+            m.put("codeLocked", isCodeLocked(LOCKED_ROLE_CODES, r.getCode()));
+            return m;
+        }).toList();
+        return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/departments")
+    public ResponseEntity<?> getDepartments() {
+        return ResponseEntity.ok(departmentRepository.findAll());
+    }
+
+    @GetMapping("/sectors")
+    public ResponseEntity<?> getSectors() {
+        return ResponseEntity.ok(sectorRepository.findAllByOrderByNameAsc());
+    }
+
+    @GetMapping("/doc-actions")
+    public ResponseEntity<?> getDocActions() {
+        List<Map<String, Object>> result = docActionRepository.findAll().stream().map(a -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("actionId", a.getActionId());
+            m.put("code", a.getCode());
+            m.put("name", a.getName());
+            m.put("description", a.getDescription());
+            m.put("codeLocked", isCodeLocked(LOCKED_ACTION_CODES, a.getCode()));
+            return m;
+        }).toList();
+        return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/route-stages")
+    public ResponseEntity<?> getRouteStages() {
+        List<Map<String, Object>> result = routeStageRepository.findAll().stream().map(s -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("stageId", s.getStageId());
+            m.put("code", s.getCode());
+            m.put("name", s.getName());
+            m.put("description", s.getDescription());
+            m.put("codeLocked", isCodeLocked(LOCKED_STAGE_CODES, s.getCode()));
+            return m;
+        }).toList();
+        return ResponseEntity.ok(result);
+    }
 
     @GetMapping("/doc-categories")
     @Transactional(readOnly = true)
     public ResponseEntity<?> getDocCategories() {
-        return ResponseEntity.ok(docCategoryRepository.findAll());
+        List<Map<String, Object>> result = docCategoryRepository.findAll().stream().map(c -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("categoryId", c.getCategoryId());
+            m.put("code", c.getCode());
+            m.put("name", c.getName());
+            m.put("isActive", c.getIsActive());
+            m.put("codeLocked", isCodeLocked(LOCKED_CATEGORY_CODES, c.getCode()));
+            return m;
+        }).toList();
+        return ResponseEntity.ok(result);
     }
 
     @GetMapping("/doc-types")
@@ -340,6 +545,7 @@ public class AdminController {
             m.put("code", t.getCode());
             m.put("name", t.getName());
             m.put("isActive", t.getIsActive());
+            m.put("codeLocked", false);
             if (t.getCategory() != null) {
                 Map<String, Object> cat = new LinkedHashMap<>();
                 cat.put("categoryId", t.getCategory().getCategoryId());
@@ -398,6 +604,9 @@ public class AdminController {
         return ResponseEntity.ok(result);
     }
 
+    /* ============================================================
+     * DEPARTMENTS
+     * ============================================================ */
     @PostMapping("/departments")
     public ResponseEntity<?> createDepartment(@RequestBody Map<String, Object> b) {
         Department d = new Department();
@@ -406,13 +615,16 @@ public class AdminController {
         d.setIsActive(true);
         return ResponseEntity.ok(departmentRepository.save(d));
     }
+
     @PutMapping("/departments/{id}")
     public ResponseEntity<?> updateDepartment(@PathVariable Long id, @RequestBody Map<String, Object> b) {
         Department d = departmentRepository.findById(id).orElseThrow();
         if (b.containsKey("code")) d.setCode((String) b.get("code"));
         if (b.containsKey("name")) d.setName((String) b.get("name"));
+        if (b.containsKey("isActive")) d.setIsActive(readBool(b.get("isActive")));
         return ResponseEntity.ok(departmentRepository.save(d));
     }
+
     @DeleteMapping("/departments/{id}")
     @Transactional
     public ResponseEntity<?> deleteDepartment(@PathVariable Long id) {
@@ -433,6 +645,9 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Подразделение удалено полностью"));
     }
 
+    /* ============================================================
+     * SECTORS
+     * ============================================================ */
     @PostMapping("/sectors")
     public ResponseEntity<?> createSector(@RequestBody Map<String, Object> b) {
         Sector s = new Sector();
@@ -442,6 +657,7 @@ public class AdminController {
         s.setDepartment(departmentRepository.findById(asLong(b.get("departmentId"))).orElseThrow());
         return ResponseEntity.ok(sectorRepository.save(s));
     }
+
     @PutMapping("/sectors/{id}")
     public ResponseEntity<?> updateSector(@PathVariable Long id, @RequestBody Map<String, Object> b) {
         Sector s = sectorRepository.findById(id).orElseThrow();
@@ -449,8 +665,10 @@ public class AdminController {
         if (b.containsKey("name")) s.setName((String) b.get("name"));
         if (b.containsKey("departmentId"))
             s.setDepartment(departmentRepository.findById(asLong(b.get("departmentId"))).orElseThrow());
+        if (b.containsKey("isActive")) s.setIsActive(readBool(b.get("isActive")));
         return ResponseEntity.ok(sectorRepository.save(s));
     }
+
     @DeleteMapping("/sectors/{id}")
     @Transactional
     public ResponseEntity<?> deleteSector(@PathVariable Long id) {
@@ -469,12 +687,15 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Сектор удалён полностью"));
     }
 
+    /* ============================================================
+     * NOMENCLATURES (cases)
+     * ============================================================ */
     @PostMapping("/nomenclatures")
     @Transactional
     public ResponseEntity<?> createNomenclature(@RequestBody Map<String, Object> b) {
         Long departmentId = asLong(b.get("departmentId"));
-        Long categoryId   = asLong(b.get("categoryId"));
-        Long typeId       = asLong(b.get("typeId"));
+        Long categoryId = asLong(b.get("categoryId"));
+        Long typeId = asLong(b.get("typeId"));
 
         if (departmentId == null) return ResponseEntity.badRequest()
                 .body(Map.of("error", "Подразделение обязательно"));
@@ -528,8 +749,8 @@ public class AdminController {
         NomenclatureCase c = nomenclatureCaseRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Номенклатура не найдена"));
 
-        if (b.containsKey("caseCode"))        c.setCaseCode((String) b.get("caseCode"));
-        if (b.containsKey("title"))           c.setTitle((String) b.get("title"));
+        if (b.containsKey("caseCode")) c.setCaseCode((String) b.get("caseCode"));
+        if (b.containsKey("title")) c.setTitle((String) b.get("title"));
         if (b.containsKey("retentionPeriod") && !b.get("retentionPeriod").toString().isBlank())
             c.setRetentionPeriod(Integer.valueOf(b.get("retentionPeriod").toString()));
 
@@ -559,6 +780,8 @@ public class AdminController {
             c.setNomenclature(header);
         }
 
+        if (b.containsKey("isActive")) c.setIsActive(readBool(b.get("isActive")));
+
         if (c.getType() != null && c.getCategory() != null
                 && (c.getType().getCategory() == null
                 || !c.getType().getCategory().getCategoryId().equals(c.getCategory().getCategoryId()))) {
@@ -583,6 +806,9 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Номенклатура удалена полностью"));
     }
 
+    /* ============================================================
+     * DOC CATEGORIES
+     * ============================================================ */
     @PostMapping("/doc-categories")
     public ResponseEntity<?> createDocCategory(@RequestBody Map<String, Object> b) {
         DocCategory c = new DocCategory();
@@ -591,17 +817,31 @@ public class AdminController {
         c.setIsActive(true);
         return ResponseEntity.ok(docCategoryRepository.save(c));
     }
+
     @PutMapping("/doc-categories/{id}")
     public ResponseEntity<?> updateDocCategory(@PathVariable Long id, @RequestBody Map<String, Object> b) {
         DocCategory c = docCategoryRepository.findById(id).orElseThrow();
-        if (b.containsKey("code")) c.setCode((String) b.get("code"));
+        if (b.containsKey("code")) {
+            String newCode = b.get("code") == null ? null : b.get("code").toString();
+            if (isCodeChangeForbidden(LOCKED_CATEGORY_CODES, c.getCode(), newCode)) {
+                return codeLockedError("категория " + c.getCode());
+            }
+            if (newCode != null) c.setCode(newCode);
+        }
         if (b.containsKey("name")) c.setName((String) b.get("name"));
+        if (b.containsKey("isActive")) c.setIsActive(readBool(b.get("isActive")));
         return ResponseEntity.ok(docCategoryRepository.save(c));
     }
+
     @DeleteMapping("/doc-categories/{id}")
     @Transactional
     public ResponseEntity<?> deleteDocCategory(@PathVariable Long id) {
         DocCategory c = docCategoryRepository.findById(id).orElseThrow();
+
+        if (isCodeLocked(LOCKED_CATEGORY_CODES, c.getCode())) {
+            return deleteLockedError("категория " + c.getCode());
+        }
+
         boolean hasRelated =
                 !docTypeRepository.findByCategoryCategoryId(id).isEmpty()
                         || !documentRepository.findByCategoryCategoryId(id).isEmpty()
@@ -617,6 +857,9 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Категория удалена полностью"));
     }
 
+    /* ============================================================
+     * DOC TYPES
+     * ============================================================ */
     @PostMapping("/doc-types")
     public ResponseEntity<?> createDocType(@RequestBody Map<String, Object> b) {
         if (b.get("categoryId") == null) {
@@ -629,6 +872,7 @@ public class AdminController {
         t.setCategory(docCategoryRepository.findById(asLong(b.get("categoryId"))).orElseThrow());
         return ResponseEntity.ok(docTypeRepository.save(t));
     }
+
     @PutMapping("/doc-types/{id}")
     public ResponseEntity<?> updateDocType(@PathVariable Long id, @RequestBody Map<String, Object> b) {
         DocType t = docTypeRepository.findById(id).orElseThrow();
@@ -636,8 +880,10 @@ public class AdminController {
         if (b.containsKey("name")) t.setName((String) b.get("name"));
         if (b.containsKey("categoryId") && b.get("categoryId") != null)
             t.setCategory(docCategoryRepository.findById(asLong(b.get("categoryId"))).orElseThrow());
+        if (b.containsKey("isActive")) t.setIsActive(readBool(b.get("isActive")));
         return ResponseEntity.ok(docTypeRepository.save(t));
     }
+
     @DeleteMapping("/doc-types/{id}")
     @Transactional
     public ResponseEntity<?> deleteDocType(@PathVariable Long id) {
@@ -656,6 +902,9 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Тип документа удалён полностью"));
     }
 
+    /* ============================================================
+     * DOC ACTIONS
+     * ============================================================ */
     @PostMapping("/doc-actions")
     public ResponseEntity<?> createDocAction(@RequestBody Map<String, Object> b) {
         DocAction a = new DocAction();
@@ -664,19 +913,31 @@ public class AdminController {
         a.setDescription((String) b.get("description"));
         return ResponseEntity.ok(docActionRepository.save(a));
     }
+
     @PutMapping("/doc-actions/{id}")
     public ResponseEntity<?> updateDocAction(@PathVariable Long id, @RequestBody Map<String, Object> b) {
         DocAction a = docActionRepository.findById(id).orElseThrow();
-        if (b.containsKey("code")) a.setCode((String) b.get("code"));
+        if (b.containsKey("code")) {
+            String newCode = b.get("code") == null ? null : b.get("code").toString();
+            if (isCodeChangeForbidden(LOCKED_ACTION_CODES, a.getCode(), newCode)) {
+                return codeLockedError("действие " + a.getCode());
+            }
+            if (newCode != null) a.setCode(newCode);
+        }
         if (b.containsKey("name")) a.setName((String) b.get("name"));
         if (b.containsKey("description")) a.setDescription((String) b.get("description"));
         return ResponseEntity.ok(docActionRepository.save(a));
     }
-    /** У действия нет isActive — либо полное удаление, либо отказ. */
+
     @DeleteMapping("/doc-actions/{id}")
     @Transactional
     public ResponseEntity<?> deleteDocAction(@PathVariable Long id) {
         DocAction a = docActionRepository.findById(id).orElseThrow();
+
+        if (isCodeLocked(LOCKED_ACTION_CODES, a.getCode())) {
+            return deleteLockedError("действие " + a.getCode());
+        }
+
         boolean hasRelated =
                 !docRouteRepository.findByActionActionId(id).isEmpty()
                         || !docHistoryRepository.findByActionActionId(id).isEmpty();
@@ -688,6 +949,9 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Действие удалено полностью"));
     }
 
+    /* ============================================================
+     * ROUTE STAGES
+     * ============================================================ */
     @PostMapping("/route-stages")
     public ResponseEntity<?> createRouteStage(@RequestBody Map<String, Object> b) {
         RouteStage s = new RouteStage();
@@ -696,18 +960,31 @@ public class AdminController {
         s.setDescription((String) b.get("description"));
         return ResponseEntity.ok(routeStageRepository.save(s));
     }
+
     @PutMapping("/route-stages/{id}")
     public ResponseEntity<?> updateRouteStage(@PathVariable Long id, @RequestBody Map<String, Object> b) {
         RouteStage s = routeStageRepository.findById(id).orElseThrow();
-        if (b.containsKey("code")) s.setCode((String) b.get("code"));
+        if (b.containsKey("code")) {
+            String newCode = b.get("code") == null ? null : b.get("code").toString();
+            if (isCodeChangeForbidden(LOCKED_STAGE_CODES, s.getCode(), newCode)) {
+                return codeLockedError("этап " + s.getCode());
+            }
+            if (newCode != null) s.setCode(newCode);
+        }
         if (b.containsKey("name")) s.setName((String) b.get("name"));
         if (b.containsKey("description")) s.setDescription((String) b.get("description"));
         return ResponseEntity.ok(routeStageRepository.save(s));
     }
+
     @DeleteMapping("/route-stages/{id}")
     @Transactional
     public ResponseEntity<?> deleteRouteStage(@PathVariable Long id) {
         RouteStage s = routeStageRepository.findById(id).orElseThrow();
+
+        if (isCodeLocked(LOCKED_STAGE_CODES, s.getCode())) {
+            return deleteLockedError("этап " + s.getCode());
+        }
+
         boolean hasRelated = !docRouteRepository.findByStageStageId(id).isEmpty();
         if (hasRelated) {
             return ResponseEntity.badRequest()
@@ -717,6 +994,9 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Этап удалён полностью"));
     }
 
+    /* ============================================================
+     * BASE ROLES
+     * ============================================================ */
     @PostMapping("/base-roles")
     public ResponseEntity<?> createBaseRole(@RequestBody Map<String, Object> b) {
         BaseRole r = new BaseRole();
@@ -724,17 +1004,30 @@ public class AdminController {
         r.setName((String) b.get("name"));
         return ResponseEntity.ok(baseRoleRepository.save(r));
     }
+
     @PutMapping("/base-roles/{id}")
     public ResponseEntity<?> updateBaseRole(@PathVariable Long id, @RequestBody Map<String, Object> b) {
         BaseRole r = baseRoleRepository.findById(id).orElseThrow();
-        if (b.containsKey("code")) r.setCode((String) b.get("code"));
+        if (b.containsKey("code")) {
+            String newCode = b.get("code") == null ? null : b.get("code").toString();
+            if (isCodeChangeForbidden(LOCKED_ROLE_CODES, r.getCode(), newCode)) {
+                return codeLockedError("роль " + r.getCode());
+            }
+            if (newCode != null) r.setCode(newCode);
+        }
         if (b.containsKey("name")) r.setName((String) b.get("name"));
         return ResponseEntity.ok(baseRoleRepository.save(r));
     }
+
     @DeleteMapping("/base-roles/{id}")
     @Transactional
     public ResponseEntity<?> deleteBaseRole(@PathVariable Long id) {
         BaseRole r = baseRoleRepository.findById(id).orElseThrow();
+
+        if (isCodeLocked(LOCKED_ROLE_CODES, r.getCode())) {
+            return deleteLockedError("роль " + r.getCode());
+        }
+
         boolean hasRelated = !userRepository.findByBaseRoleBaseRoleId(id).isEmpty();
         if (hasRelated) {
             return ResponseEntity.badRequest()
@@ -744,6 +1037,9 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Роль удалена полностью"));
     }
 
+    /* ============================================================
+     * POSITIONS
+     * ============================================================ */
     @PostMapping("/positions")
     public ResponseEntity<?> createPosition(@RequestBody Map<String, Object> b) {
         Position p = new Position();
@@ -751,17 +1047,30 @@ public class AdminController {
         p.setName((String) b.get("name"));
         return ResponseEntity.ok(positionRepository.save(p));
     }
+
     @PutMapping("/positions/{id}")
     public ResponseEntity<?> updatePosition(@PathVariable Long id, @RequestBody Map<String, Object> b) {
         Position p = positionRepository.findById(id).orElseThrow();
-        if (b.containsKey("code")) p.setCode((String) b.get("code"));
+        if (b.containsKey("code")) {
+            String newCode = b.get("code") == null ? null : b.get("code").toString();
+            if (isCodeChangeForbidden(LOCKED_POSITION_CODES, p.getCode(), newCode)) {
+                return codeLockedError("должность " + p.getCode());
+            }
+            if (newCode != null) p.setCode(newCode);
+        }
         if (b.containsKey("name")) p.setName((String) b.get("name"));
         return ResponseEntity.ok(positionRepository.save(p));
     }
+
     @DeleteMapping("/positions/{id}")
     @Transactional
     public ResponseEntity<?> deletePosition(@PathVariable Long id) {
         Position p = positionRepository.findById(id).orElseThrow();
+
+        if (isCodeLocked(LOCKED_POSITION_CODES, p.getCode())) {
+            return deleteLockedError("должность " + p.getCode());
+        }
+
         boolean hasRelated =
                 !userRepository.findByPositionPositionId(id).isEmpty()
                         || !posPermissionRepository.findByPositionPositionId(id).isEmpty();
@@ -773,6 +1082,9 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Должность удалена полностью"));
     }
 
+    /* ============================================================
+     * PERMISSIONS
+     * ============================================================ */
     @PostMapping("/permissions/create")
     public ResponseEntity<?> createPermission(@RequestBody Map<String, Object> b) {
         Permission p = new Permission();
@@ -781,18 +1093,31 @@ public class AdminController {
         p.setDescription((String) b.get("description"));
         return ResponseEntity.ok(permissionRepository.save(p));
     }
+
     @PutMapping("/permissions/{id}")
     public ResponseEntity<?> updatePermission(@PathVariable Long id, @RequestBody Map<String, Object> b) {
         Permission p = permissionRepository.findById(id).orElseThrow();
-        if (b.containsKey("code")) p.setCode((String) b.get("code"));
+        if (b.containsKey("code")) {
+            String newCode = b.get("code") == null ? null : b.get("code").toString();
+            if (isCodeChangeForbidden(LOCKED_PERMISSION_CODES, p.getCode(), newCode)) {
+                return codeLockedError("полномочие " + p.getCode());
+            }
+            if (newCode != null) p.setCode(newCode);
+        }
         if (b.containsKey("name")) p.setName((String) b.get("name"));
         if (b.containsKey("description")) p.setDescription((String) b.get("description"));
         return ResponseEntity.ok(permissionRepository.save(p));
     }
+
     @DeleteMapping("/permissions/{id}")
     @Transactional
     public ResponseEntity<?> deletePermission(@PathVariable Long id) {
         Permission p = permissionRepository.findById(id).orElseThrow();
+
+        if (isCodeLocked(LOCKED_PERMISSION_CODES, p.getCode())) {
+            return deleteLockedError("полномочие " + p.getCode());
+        }
+
         boolean hasRelated =
                 !posPermissionRepository.findByPermissionPermissionId(id).isEmpty()
                         || !userPermissionRepository.findByPermissionPermissionId(id).isEmpty();
@@ -804,6 +1129,9 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Полномочие удалено полностью"));
     }
 
+    /* ============================================================
+     * UTIL
+     * ============================================================ */
     private static Long asLong(Object o) {
         if (o == null) return null;
         if (o instanceof Number n) return n.longValue();

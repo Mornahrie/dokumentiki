@@ -35,8 +35,8 @@ async function loadReferenceManagement() {
 // ТАБЛИЦА СПРАВОЧНИКА
 function renderRefTable(data) {
     var configs = {
-        'departments':    { cols: [{ key: 'code', label: 'Код' }, { key: 'name', label: 'Название' }, { key: 'isActive', label: 'Активно', fmt: function (v) { return v ? 'Да' : 'Нет'; } }], idKey: 'departmentId' },
-        'sectors':        { cols: [{ key: 'code', label: 'Код' }, { key: 'name', label: 'Название' }, { key: 'department.name', label: 'Подразделение' }, { key: 'isActive', label: 'Активно', fmt: function (v) { return v ? 'Да' : 'Нет'; } }], idKey: 'sectorId' },
+        'departments':    { cols: [{ key: 'code', label: 'Код', fmt: function (v, r) { return (r && r.codeLocked) ? '' : v; } }, { key: 'name', label: 'Название' }, { key: 'isActive', label: 'Активно', fmt: function (v) { return (v === true || v === 'true' || v === 1 || v === 'Да') ? 'Да' : 'Нет'; } }], idKey: 'departmentId' },
+        'sectors':        { cols: [{ key: 'code', label: 'Код', fmt: function (v, r) { return (r && r.codeLocked) ? '' : v; } }, { key: 'name', label: 'Название' }, { key: 'department.name', label: 'Подразделение' }, { key: 'isActive', label: 'Активно', fmt: function (v) { return (v === true || v === 'true' || v === 1 || v === 'Да') ? 'Да' : 'Нет'; } }], idKey: 'sectorId' },
         'nomenclatures':  { cols: [
             { key: 'caseCode', label: 'Шифр' },
             { key: 'title', label: 'Заголовок' },
@@ -44,34 +44,52 @@ function renderRefTable(data) {
             { key: 'category.name', label: 'Категория', fmt: function (v) { return v || '—'; } },
             { key: 'type.name', label: 'Тип', fmt: function (v) { return v || '—'; } },
             { key: 'retentionPeriod', label: 'Срок (лет)' },
-            { key: 'isActive', label: 'Активно', fmt: function (v) { return v ? 'Да' : 'Нет'; } }
+            { key: 'isActive', label: 'Активно', fmt: function (v) { return (v === true || v === 'true' || v === 1 || v === 'Да') ? 'Да' : 'Нет'; } }
         ], idKey: 'nomenclatureId' },
         'doc-categories': { cols: [
-            { key: 'code', label: 'Код' },
+            { key: 'code', label: 'Код', fmt: function (v, r) { return (r && r.codeLocked) ? '' : v; } },
             { key: 'name', label: 'Название категории' },
-            { key: 'isActive', label: 'Активно', fmt: function (v) { return v ? 'Да' : 'Нет'; } }
+            { key: 'isActive', label: 'Активно', fmt: function (v) { return (v === true || v === 'true' || v === 1 || v === 'Да') ? 'Да' : 'Нет'; } }
         ], idKey: 'categoryId' },
         'doc-types':      { cols: [
-            { key: 'code', label: 'Код' },
+            { key: 'code', label: 'Код', fmt: function (v, r) { return (r && r.codeLocked) ? '' : v; } },
             { key: 'name', label: 'Название типа' },
             { key: 'category.name', label: 'Категория' },
-            { key: 'isActive', label: 'Активно', fmt: function (v) { return v ? 'Да' : 'Нет'; } }
+            { key: 'isActive', label: 'Активно', fmt: function (v) { return (v === true || v === 'true' || v === 1 || v === 'Да') ? 'Да' : 'Нет'; } }
         ], idKey: 'documentTypeId' },
-        'doc-actions':    { cols: [{ key: 'code', label: 'Код' }, { key: 'name', label: 'Название' }, { key: 'description', label: 'Описание' }], idKey: 'actionId' },
-        'route-stages':   { cols: [{ key: 'code', label: 'Код' }, { key: 'name', label: 'Название' }, { key: 'description', label: 'Описание' }], idKey: 'stageId' },
-        'base-roles':     { cols: [{ key: 'code', label: 'Код' }, { key: 'name', label: 'Название' }], idKey: 'baseRoleId' },
-        'positions':      { cols: [{ key: 'code', label: 'Код' }, { key: 'name', label: 'Название' }], idKey: 'positionId' },
-        'permissions':    { cols: [{ key: 'code', label: 'Код' }, { key: 'name', label: 'Название' }, { key: 'description', label: 'Описание' }], idKey: 'permissionId' },
-        'users':          { cols: [{ key: 'tabNumber', label: 'Табельный' }, { key: 'lastName', label: 'Фамилия' }, { key: 'firstName', label: 'Имя' }, { key: 'isActive', label: 'Активен', fmt: function (v) { return v ? 'Да' : 'Нет'; } }], idKey: 'userId' }
+        'doc-actions':    { cols: [{ key: 'code', label: 'Код', fmt: function (v, r) { return (r && r.codeLocked) ? '' : v; } }, { key: 'name', label: 'Название' }, { key: 'description', label: 'Описание' }], idKey: 'actionId' },
+        'route-stages':   { cols: [{ key: 'code', label: 'Код', fmt: function (v, r) { return (r && r.codeLocked) ? '' : v; } }, { key: 'name', label: 'Название' }, { key: 'description', label: 'Описание' }], idKey: 'stageId' },
+        'base-roles':     { cols: [{ key: 'code', label: 'Код', fmt: function (v, r) { return (r && r.codeLocked) ? '' : v; } }, { key: 'name', label: 'Название' }], idKey: 'baseRoleId' },
+        'positions':      { cols: [{ key: 'code', label: 'Код', fmt: function (v, r) { return (r && r.codeLocked) ? '' : v; } }, { key: 'name', label: 'Название' }], idKey: 'positionId' },
+        'permissions':    { cols: [{ key: 'code', label: 'Код', fmt: function (v, r) { return (r && r.codeLocked) ? '' : v; } }, { key: 'name', label: 'Название' }, { key: 'description', label: 'Описание' }], idKey: 'permissionId' },
+        'users':          { cols: [{ key: 'tabNumber', label: 'Табельный' }, { key: 'lastName', label: 'Фамилия' }, { key: 'firstName', label: 'Имя' }, { key: 'isActive', label: 'Активно', fmt: function (v) { return (v === true || v === 'true' || v === 1 || v === 'Да') ? 'Да' : 'Нет'; } }], idKey: 'userId' }
     };
 
     var cfg = configs[currentRefType];
+
+    if (Array.isArray(data) && data.length > 0 && data.every(function (r) { return r && r.codeLocked === true; })) {
+        if (cfg.cols.some(function (c) { return c.key === 'code'; })) {
+            cfg = Object.assign({}, cfg, {
+                cols: cfg.cols.filter(function (c) { return c.key !== 'code'; })
+            });
+        }
+    }
+
     cfg.cols.forEach(function (c) { if (columnVisibility[c.key] === undefined) columnVisibility[c.key] = true; });
 
     var actions = function (row) {
-        return '<button class="icon-btn" title="Изменить" aria-label="Изменить" onclick="openRefModal(' + row[cfg.idKey] + ')">✏️</button>' +
-               '<button class="icon-btn icon-btn--danger" title="Удалить" aria-label="Удалить" onclick="confirmDeleteRef(' + row[cfg.idKey] + ', \'' + currentRefType + '\')">🗑️</button>';
+        var html = '<div style="display: inline-flex; align-items: center; gap: 6px; justify-content: center;">';
+        html += '<button class="icon-btn" title="Изменить" aria-label="Изменить" onclick="openRefModal(' + row[cfg.idKey] + ')">✏️</button>';
+        if (!row.codeLocked) {
+            html += '<button class="icon-btn icon-btn--danger" title="Удалить" aria-label="Удалить" onclick="confirmDeleteRef(' + row[cfg.idKey] + ', \'' + currentRefType + '\')">🗑️</button>';
+        }
+        if (currentRefType === 'users') {
+            html += '<button class="icon-btn" title="Сбросить пароль" aria-label="Сбросить пароль" onclick="openResetPasswordModal(' + row.userId + ')">🔑</button>';
+        }
+        html += '</div>';
+        return html;
     };
+
     renderTable('tableContainer', data, cfg.cols, false, actions);
 }
 
@@ -79,6 +97,9 @@ function renderRefTable(data) {
 var pendingFormSubmit = null;
 
 function showModal(title, fieldsHtml, onSubmit) {
+    if (typeof closeFilterIfOpen === 'function') {
+        closeFilterIfOpen();
+    }
     document.getElementById('formModalTitle').textContent = title;
     document.getElementById('formFieldsContainer').innerHTML = fieldsHtml;
     pendingFormSubmit = onSubmit;
@@ -98,6 +119,17 @@ function closeFormModal() {
     pendingFormSubmit = null;
 }
 
+// Хелпер: HTML для поля "Код" (readonly для системных записей)
+function buildCodeInput(value, locked) {
+    if (locked) {
+        return '';
+    }
+    var val = escapeHtml(value == null ? '' : String(value));
+    return '<div class="form-group"><label>Код</label>' +
+               '<input name="code" value="' + val + '" required>' +
+           '</div>';
+}
+
 // ФОРМА ДОБАВЛЕНИЯ / РЕДАКТИРОВАНИЯ СПРАВОЧНИКА
 async function openRefModal(id) {
     var isEdit = (id !== undefined && id !== null);
@@ -109,6 +141,7 @@ async function openRefModal(id) {
     };
 
     var data = isEdit ? currentData.find(function (x) { return x[idMap[currentRefType]] === id; }) : {};
+    var locked = isEdit && data && data.codeLocked === true;
 
     var title = isEdit ? 'Редактирование' : 'Добавление';
     var v = function (key) { return data[key] == null ? '' : data[key]; };
@@ -174,60 +207,93 @@ async function openRefModal(id) {
         }
     }
 
+    var HAS_ACTIVE = ['departments', 'sectors', 'nomenclatures', 'doc-categories', 'doc-types', 'users'];
+    var isActiveField = '';
+    if (isEdit && HAS_ACTIVE.indexOf(currentRefType) !== -1) {
+        var active = (data.isActive === true || data.isActive === 'true' || data.isActive === 1);
+        isActiveField = '<div class="form-group"><label>Активно</label><select name="isActive">' +
+            '<option value="true"' + (active ? ' selected' : '') + '>Да</option>' +
+            '<option value="false"' + (!active ? ' selected' : '') + '>Нет</option>' +
+            '</select></div>';
+    }
+
     switch (currentRefType) {
         case 'departments':
+            fields = buildCodeInput(v('code'), false) +
+                     '<div class="form-group"><label>Название</label><input name="name" value="' + escapeHtml(v('name')) + '" required></div>' +
+                     isActiveField;
+            break;
+
         case 'base-roles':
         case 'positions':
-            fields = '<div class="form-group"><label>Код</label><input name="code" value="' + v('code') + '" required></div>' +
-                     '<div class="form-group"><label>Название</label><input name="name" value="' + v('name') + '" required></div>';
+            fields = buildCodeInput(v('code'), locked) +
+                     '<div class="form-group"><label>Название</label><input name="name" value="' + escapeHtml(v('name')) + '" required></div>';
             break;
+
         case 'sectors':
             fields = '<div class="form-group"><label>Подразделение</label><select name="departmentId" required>' + deptOptions + '</select></div>' +
-                     '<div class="form-group"><label>Код</label><input name="code" value="' + v('code') + '" required></div>' +
-                     '<div class="form-group"><label>Название</label><input name="name" value="' + v('name') + '" required></div>';
+                     buildCodeInput(v('code'), false) +
+                     '<div class="form-group"><label>Название</label><input name="name" value="' + escapeHtml(v('name')) + '" required></div>' +
+                     isActiveField;
             break;
+
         case 'nomenclatures':
             fields =
                 '<div class="form-group"><label>Подразделение</label><select name="departmentId" required>' + deptOptions + '</select></div>' +
-                '<div class="form-group"><label>Шифр дела</label><input name="caseCode" value="' + v('caseCode') + '" required></div>' +
-                '<div class="form-group"><label>Заголовок</label><input name="title" value="' + v('title') + '" required></div>' +
-                '<div class="form-group"><label>Срок хранения (лет)</label><input type="number" name="retentionPeriod" value="' + v('retentionPeriod') + '" required></div>' +
+                '<div class="form-group"><label>Шифр дела</label><input name="caseCode" value="' + escapeHtml(v('caseCode')) + '" required></div>' +
+                '<div class="form-group"><label>Заголовок</label><input name="title" value="' + escapeHtml(v('title')) + '" required></div>' +
+                '<div class="form-group"><label>Срок хранения (лет)</label><input type="number" name="retentionPeriod" value="' + escapeHtml(v('retentionPeriod')) + '" required></div>' +
                 '<div class="form-group"><label>Категория *</label>' +
                     '<select name="categoryId" id="nomCategorySelect" onchange="onNomCategoryChange()" required>' + categoryOptions + '</select>' +
                 '</div>' +
                 '<div class="form-group"><label>Тип документа *</label>' +
                     '<select name="typeId" id="nomTypeSelect" required>' + typeOptionsForNom + '</select>' +
-                '</div>';
+                '</div>' +
+                isActiveField;
             break;
+
         case 'doc-categories':
-            fields = '<div class="form-group"><label>Код категории</label><input name="code" value="' + v('code') + '" required></div>' +
-                     '<div class="form-group"><label>Название категории</label><input name="name" value="' + v('name') + '" required></div>';
+            fields = buildCodeInput(v('code'), locked) +
+                     '<div class="form-group"><label>Название категории</label><input name="name" value="' + escapeHtml(v('name')) + '" required></div>' +
+                     isActiveField;
             break;
+
         case 'doc-types':
             fields = '<div class="form-group"><label>Категория</label><select name="categoryId" required>' + categoryOptions + '</select></div>' +
-                     '<div class="form-group"><label>Код типа</label><input name="code" value="' + v('code') + '" required></div>' +
-                     '<div class="form-group"><label>Название типа</label><input name="name" value="' + v('name') + '" required></div>';
+                     buildCodeInput(v('code'), locked) +
+                     '<div class="form-group"><label>Название типа</label><input name="name" value="' + escapeHtml(v('name')) + '" required></div>' +
+                     isActiveField;
             break;
+
         case 'doc-actions':
         case 'route-stages':
         case 'permissions':
-            fields = '<div class="form-group"><label>Код</label><input name="code" value="' + v('code') + '" required></div>' +
-                     '<div class="form-group"><label>Название</label><input name="name" value="' + v('name') + '" required></div>' +
-                     '<div class="form-group"><label>Описание</label><textarea name="description" rows="3">' + v('description') + '</textarea></div>';
+            fields = buildCodeInput(v('code'), locked) +
+                     '<div class="form-group"><label>Название</label><input name="name" value="' + escapeHtml(v('name')) + '" required></div>' +
+                     '<div class="form-group"><label>Описание</label><textarea name="description" rows="3">' + escapeHtml(v('description')) + '</textarea></div>';
             break;
+
         case 'users':
-            fields = '<div class="form-group"><label>Табельный номер</label><input name="tabNumber" value="' + v('tabNumber') + '" required ' + (isEdit ? 'readonly' : '') + '></div>' +
-                     '<div class="form-group"><label>Фамилия</label><input name="lastName" value="' + v('lastName') + '" required></div>' +
-                     '<div class="form-group"><label>Имя</label><input name="firstName" value="' + v('firstName') + '" required></div>' +
-                     '<div class="form-group"><label>Отчество</label><input name="middleName" value="' + v('middleName') + '"></div>' +
+            fields = '<div class="form-group"><label>Табельный номер</label><input name="tabNumber" value="' + escapeHtml(v('tabNumber')) + '" required ' + (isEdit ? 'readonly' : '') + '></div>' +
+                     '<div class="form-group"><label>Фамилия</label><input name="lastName" value="' + escapeHtml(v('lastName')) + '" required></div>' +
+                     '<div class="form-group"><label>Имя</label><input name="firstName" value="' + escapeHtml(v('firstName')) + '" required></div>' +
+                     '<div class="form-group"><label>Отчество</label><input name="middleName" value="' + escapeHtml(v('middleName')) + '"></div>' +
                      '<div class="form-group"><label>Подразделение</label><select name="departmentId" required>' + deptOptions + '</select></div>' +
                      '<div class="form-group"><label>Должность</label><select name="positionId" required>' + posOptions + '</select></div>' +
                      '<div class="form-group"><label>Роль</label><select name="roleCode">' + roleOptions + '</select></div>' +
-                     (!isEdit ? '<div class="form-group"><label>Пароль (по умолч. 12345678)</label><input name="password" placeholder="Оставьте пустым для стандартного"></div>' : '');
+                     (!isEdit ? '<div class="form-group"><label>Пароль (по умолч. 12345678)</label><input name="password" placeholder="Оставьте пустым для стандартного"></div>' : '') +
+                     isActiveField;
             break;
     }
 
     showModal(title + ' (' + REF_TYPES.find(function (r) { return r.code === currentRefType; }).name + ')', fields, async function (formData) {
+
+        if (locked) {
+            delete formData.code;
+        }
+
+        if (formData.isActive === 'true') formData.isActive = true;
+        else if (formData.isActive === 'false') formData.isActive = false;
 
         var url = '/api/admin/' + currentRefType + (isEdit ? '/' + id : '');
         var method = isEdit ? 'PUT' : 'POST';
@@ -280,6 +346,22 @@ async function onNomCategoryChange() {
 
 // УДАЛЕНИЕ СПРАВОЧНИКА
 function confirmDeleteRef(id, type) {
+    // ✏️ Страховочная проверка на фронте: не даём даже открыть диалог для системной записи
+    var idKeys = {
+        'departments': 'departmentId', 'sectors': 'sectorId', 'nomenclatures': 'nomenclatureId',
+        'doc-types': 'documentTypeId', 'doc-categories': 'categoryId', 'doc-actions': 'actionId',
+        'route-stages': 'stageId', 'base-roles': 'baseRoleId', 'positions': 'positionId',
+        'permissions': 'permissionId', 'users': 'userId'
+    };
+    var key = idKeys[type];
+    var row = (key && Array.isArray(currentData))
+        ? currentData.find(function (x) { return x[key] === id; })
+        : null;
+    if (row && row.codeLocked) {
+        showAlert('Ошибка', 'Системную запись удалять нельзя');
+        return;
+    }
+
     showConfirm(
         'Удаление записи',
         'Вы уверены? Если у записи есть связанные данные — статус изменится на «Не активно». Если связанных данных нет — запись будет удалена полностью.',
@@ -361,6 +443,7 @@ function renderPositionsTable(data) {
 
 async function openUserPermissions(userId) {
     currentPermissionUserId = userId;
+    currentPositionId = null;
     document.getElementById('tableSearch').style.display = 'none';
     var container = document.getElementById('tableContainer');
     container.innerHTML = '<div class="muted" style="padding:32px;text-align:center;">Загрузка...</div>';
@@ -371,61 +454,55 @@ async function openUserPermissions(userId) {
         ]);
         var userPerms = await results[0].json();
         var user = currentData.find(function (u) { return u.userId === userId; });
+        window._permContextUser = user;
+        window._permContextPosition = null;
 
-        renderUserPermissions(user, userPerms);
+        currentData = Array.isArray(userPerms) ? userPerms : [];
+        activeFilters = {};
+        sortConfig = { key: null, direction: 'asc' };
+        var ts = document.getElementById('tableSearch');
+        if (ts) ts.value = '';
+
+        renderUserPermissions(user, currentData);
     } catch (e) {
         container.innerHTML = '<div class="muted" style="padding:32px;text-align:center;">Ошибка: ' + e.message + '</div>';
     }
 }
 
 function renderUserPermissions(user, perms) {
-    var container = document.getElementById('tableContainer');
     var fio = user ? ((user.lastName || '') + ' ' + (user.firstName || '')).trim() : 'Пользователь';
-    document.getElementById('docCount').textContent = perms.length + ' полномочий';
+    var docCountEl = document.getElementById('docCount');
+    if (docCountEl) docCountEl.textContent = perms.length + ' полномочий';
 
-    var html = '<div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-pink-light); padding: 16px 24px; border-radius: 16px; margin-bottom: 24px; border: 1px solid var(--border-pink); flex-wrap: wrap; gap: 16px;">' +
-        '<div style="display:flex; align-items:center; gap:16px;">' +
-            '<button class="button button--secondary" onclick="loadPermissionManagement()">← Назад</button>' +
-            '<strong style="font-size:18px; color:var(--text-dark);">' + escapeHtml(fio) + '</strong>' +
-        '</div>' +
-        '<button class="button button--primary" onclick="openGrantPermissionModal(' + user.userId + ')">+ Выдать полномочие</button>' +
-    '</div>';
+    var cols = [
+        { key: 'permissionName', label: 'Полномочие', fmt: function (v, r) { return escapeHtml(v || r.permissionCode || ''); } },
+        { key: 'documentTypeName', label: 'Тип', fmt: function (v) { return escapeHtml(v || 'Все'); } },
+        { key: 'categoryName', label: 'Категория', fmt: function (v) { return escapeHtml(v || 'Все'); } },
+        { key: 'departmentName', label: 'Подразделение', fmt: function (v) { return escapeHtml(v || 'Все'); } },
+        { key: 'sectorName', label: 'Сектор', fmt: function (v) { return escapeHtml(v || 'Все'); } },
+        { key: 'expiresAt', label: 'Срок по', fmt: function (v) { return v ? new Date(v).toLocaleString('ru-RU') : 'Бессрочно'; } }
+    ];
+    cols.forEach(function (c) { if (columnVisibility[c.key] === undefined) columnVisibility[c.key] = true; });
 
-    if (!perms.length) {
-        html += '<div class="muted" style="padding:32px; text-align:center; border:1px dashed var(--border-pink); border-radius:16px;">Полномочий нет</div>';
-    } else {
-        html += '<table><thead><tr>' +
-            '<th>Полномочие</th>' +
-            '<th>Тип</th>' +
-            '<th>Категория</th>' +
-            '<th>Подразделение</th>' +
-            '<th>Сектор</th>' +
-            '<th>Срок по</th>' +
-            '<th></th>' +
-        '</tr></thead><tbody>';
-        perms.forEach(function (p) {
-            html += '<tr>' +
-                '<td>' + escapeHtml(p.permissionName || p.permissionCode) + '</td>' +
-                '<td>' + escapeHtml(p.documentTypeName || 'Все') + '</td>' +
-                '<td>' + escapeHtml(p.categoryName    || 'Все') + '</td>' +
-                '<td>' + escapeHtml(p.departmentName  || 'Все') + '</td>' +
-                '<td>' + escapeHtml(p.sectorName      || 'Все') + '</td>' +
-                '<td>' + (p.expiresAt ? new Date(p.expiresAt).toLocaleString('ru-RU') : 'Бессрочно') + '</td>' +
-                '<td><button class="action-link" style="color:#b00020;" onclick="confirmRevokePermission(' + user.userId + ',' + p.userPermissionId + ')">Отозвать</button></td>' +
-            '</tr>';
-        });
-        html += '</tbody></table>';
-    }
-    container.innerHTML = html;
+    var actions = function (row) {
+        return '<button class="action-link" style="color:#b00020;" onclick="confirmRevokePermission(' + (user ? user.userId : '') + ',' + row.userPermissionId + ')">Отозвать</button>';
+    };
 
-    var permTable = container.querySelector('table');
-        if (permTable) {
-            makeTableResizableAndReorderable(permTable, 'perm:user:' + user.userId);
-        }
+    renderTable('tableContainer', perms, cols, false, actions);
+    prependPermBanner(
+        '<div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-pink-light); padding: 16px 24px; border-bottom: 1px solid var(--border-pink); flex-wrap: wrap; gap: 16px;">' +
+            '<div style="display:flex; align-items:center; gap:16px;">' +
+                '<button class="button button--secondary" onclick="loadPermissionManagement()">← Назад</button>' +
+                '<strong style="font-size:18px; color:var(--text-dark);">' + escapeHtml(fio) + '</strong>' +
+            '</div>' +
+            '<button class="button button--primary" onclick="openGrantPermissionModal(' + (user ? user.userId : '') + ')">+ Выдать полномочие</button>' +
+        '</div>'
+    );
 }
 
 async function openPositionPermissions(positionId) {
     currentPositionId = positionId;
+    currentPermissionUserId = null;
     document.getElementById('tableSearch').style.display = 'none';
     var container = document.getElementById('tableContainer');
     container.innerHTML = '<div class="muted" style="padding:32px;text-align:center;">Загрузка...</div>';
@@ -438,55 +515,60 @@ async function openPositionPermissions(positionId) {
         ]);
         var posPerms = await results[0].json();
         var position = currentData.find(function (p) { return p.positionId === positionId; });
+        window._permContextPosition = position;
+        window._permContextUser = null;
 
-        renderPositionPermissions(position, posPerms);
+        currentData = Array.isArray(posPerms) ? posPerms : [];
+        activeFilters = {};
+        sortConfig = { key: null, direction: 'asc' };
+        var ts = document.getElementById('tableSearch');
+        if (ts) ts.value = '';
+
+        renderPositionPermissions(position, currentData);
     } catch (e) {
         container.innerHTML = '<div class="muted" style="padding:32px;text-align:center;">Ошибка: ' + e.message + '</div>';
     }
 }
 
 function renderPositionPermissions(position, perms) {
-    var container = document.getElementById('tableContainer');
     var title = position ? (position.name || 'Должность') : 'Должность';
-    document.getElementById('docCount').textContent = perms.length + ' полномочий';
+    var docCountEl = document.getElementById('docCount');
+    if (docCountEl) docCountEl.textContent = perms.length + ' полномочий';
 
-    var html = '<div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-pink-light); padding: 16px 24px; border-radius: 16px; margin-bottom: 24px; border: 1px solid var(--border-pink); flex-wrap: wrap; gap: 16px;">' +
-        '<div style="display:flex; align-items:center; gap:16px;">' +
-            '<button class="button button--secondary" onclick="loadPermissionManagement()">← Назад</button>' +
-            '<strong style="font-size:18px; color:var(--text-dark);">' + escapeHtml(title) + '</strong>' +
-        '</div>' +
-        '<button class="button button--primary" onclick="openGrantPositionPermissionModal(' + position.positionId + ')">+ Выдать полномочие</button>' +
-    '</div>';
+    var cols = [
+        { key: 'permissionName', label: 'Полномочие', fmt: function (v, r) { return escapeHtml(v || r.permissionCode || ''); } },
+        { key: 'documentTypeName', label: 'Тип', fmt: function (v) { return escapeHtml(v || 'Все'); } },
+        { key: 'categoryName', label: 'Категория', fmt: function (v) { return escapeHtml(v || 'Все'); } },
+        { key: 'departmentName', label: 'Подразделение', fmt: function (v) { return escapeHtml(v || 'Все'); } },
+        { key: 'sectorName', label: 'Сектор', fmt: function (v) { return escapeHtml(v || 'Все'); } }
+    ];
+    cols.forEach(function (c) { if (columnVisibility[c.key] === undefined) columnVisibility[c.key] = true; });
 
-    if (!perms.length) {
-        html += '<div class="muted" style="padding:32px; text-align:center; border:1px dashed var(--border-pink); border-radius:16px;">Полномочий нет</div>';
-    } else {
-        html += '<table><thead><tr>' +
-            '<th>Полномочие</th>' +
-            '<th>Тип</th>' +
-            '<th>Категория</th>' +
-            '<th>Подразделение</th>' +
-            '<th>Сектор</th>' +
-            '<th></th>' +
-        '</tr></thead><tbody>';
-        perms.forEach(function (p) {
-            html += '<tr>' +
-                '<td>' + escapeHtml(p.permissionName || p.permissionCode) + '</td>' +
-                '<td>' + escapeHtml(p.documentTypeName || 'Все') + '</td>' +
-                '<td>' + escapeHtml(p.categoryName    || 'Все') + '</td>' +
-                '<td>' + escapeHtml(p.departmentName  || 'Все') + '</td>' +
-                '<td>' + escapeHtml(p.sectorName      || 'Все') + '</td>' +
-                '<td><button class="action-link" style="color:#b00020;" onclick="confirmRevokePositionPermission(' + position.positionId + ',' + p.positionPermissionId + ')">Отозвать</button></td>' +
-            '</tr>';
-        });
-        html += '</tbody></table>';
-    }
-    container.innerHTML = html;
+    var actions = function (row) {
+        return '<button class="action-link" style="color:#b00020;" onclick="confirmRevokePositionPermission(' + (position ? position.positionId : '') + ',' + row.positionPermissionId + ')">Отозвать</button>';
+    };
 
-     var permTable = container.querySelector('table');
-        if (permTable) {
-            makeTableResizableAndReorderable(permTable, 'perm:position:' + position.positionId);
-        }
+    renderTable('tableContainer', perms, cols, false, actions);
+    prependPermBanner(
+        '<div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-pink-light); padding: 16px 24px; border-bottom: 1px solid var(--border-pink); flex-wrap: wrap; gap: 16px;">' +
+            '<div style="display:flex; align-items:center; gap:16px;">' +
+                '<button class="button button--secondary" onclick="loadPermissionManagement()">← Назад</button>' +
+                '<strong style="font-size:18px; color:var(--text-dark);">' + escapeHtml(title) + '</strong>' +
+            '</div>' +
+            '<button class="button button--primary" onclick="openGrantPositionPermissionModal(' + (position ? position.positionId : '') + ')">+ Выдать полномочие</button>' +
+        '</div>'
+    );
+}
+
+function prependPermBanner(innerHtml) {
+    var tc = document.getElementById('tableContainer');
+    if (!tc) return;
+    var old = tc.querySelector('.perm-banner');
+    if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.className = 'perm-banner';
+    wrap.innerHTML = innerHtml;
+    tc.insertBefore(wrap, tc.firstChild);
 }
 
 async function openGrantPermissionModal(userId) {
@@ -628,4 +710,29 @@ function confirmRevokePositionPermission(positionId, permId) {
             } catch (e) { showAlert('Ошибка', 'Ошибка удаления'); }
         }
     );
+}
+
+async function openResetPasswordModal(userId) {
+    var data = currentData.find(function (x) { return x.userId === userId; });
+    var fio = data ? ((data.lastName || '') + ' ' + (data.firstName || '')).trim() : 'Пользователь';
+
+    var fields =
+        '<div class="form-group"><label>Пользователь</label><input value="' + escapeHtml(fio) + '" readonly style="background:#f3f4f6;"></div>' +
+        '<div class="form-group"><label>Новый пароль (мин. 8 символов)</label><input name="newPassword" type="text" value="12345678" required minlength="8"></div>';
+
+    showModal('Сброс пароля', fields, async function (formData) {
+        try {
+            var res = await fetch('/api/admin/users/' + userId + '/reset-password', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ newPassword: formData.newPassword })
+            });
+            if (!res.ok) {
+                var err = await res.json().catch(function () { return {}; });
+                throw new Error(err.error || 'Ошибка сброса пароля');
+            }
+            closeFormModal();
+            showAlert('Успех', 'Пароль успешно изменён. Новый пароль: ' + formData.newPassword);
+        } catch (e) { showAlert('Ошибка', e.message); }
+    });
 }

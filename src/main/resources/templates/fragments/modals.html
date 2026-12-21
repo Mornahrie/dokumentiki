@@ -3,7 +3,6 @@
 <body>
 <th:block th:fragment="modals">
 
-    <!-- Фильтр -->
     <div id="filterPopover" class="filter-popover" style="display: none;">
         <div class="filter-popover-header" id="filterPopoverTitle">Фильтр</div>
         <div class="filter-popover-body" id="filterPopoverBody"></div>
@@ -13,7 +12,6 @@
         </div>
     </div>
 
-    <!-- МОДАЛКА УВЕДОМЛЕНИЙ (заменяет alert) -->
     <div class="custom-modal" id="alertModal">
         <div class="custom-modal-content" style="max-width: 420px; border-top: 4px solid var(--magenta);">
             <div id="alertIcon" style="
@@ -38,7 +36,6 @@
         }
     </style>
 
-    <!-- Универсальная модалка для форм справочников -->
     <div class="custom-modal" id="formModal">
         <div class="custom-modal-content">
             <button class="custom-modal-close" onclick="closeFormModal()">×</button>
@@ -53,7 +50,6 @@
         </div>
     </div>
 
-    <!-- Модалка выполнения действий с задачей -->
     <div class="custom-modal" id="actionModal">
         <div class="custom-modal-content">
             <button class="custom-modal-close" onclick="closeActionModal()">×</button>
@@ -81,7 +77,6 @@
         </div>
     </div>
 
-    <!-- МОДАЛКА МАРШРУТА (ДВЕ КОЛОНКИ, СЖАТАЯ) -->
     <style>
         .route-columns-grid {
             display: grid;
@@ -209,7 +204,6 @@
         </div>
     </div>
 
-    <!-- МОДАЛКА ПОДТВЕРЖДЕНИЯ (заменяет confirm) -->
     <div class="custom-modal" id="confirmModal">
         <div class="custom-modal-content" style="max-width: 460px;">
             <h2 id="confirmTitle">Подтверждение</h2>
@@ -222,13 +216,17 @@
             </div>
         </div>
     </div>
-    <!-- МОДАЛКА УВЕДОМЛЕНИЙ -->
+
     <div class="custom-modal" id="notificationsModal">
         <div class="custom-modal-content" style="max-width: 500px; padding: 0; display: flex; flex-direction: column; max-height: 80vh;">
 
             <div style="padding: 20px 24px; border-bottom: 1px solid var(--border-pink); display: flex; justify-content: space-between; align-items: center;">
                 <h2 style="margin: 0; font-size: 20px;">Уведомления</h2>
                 <button class="custom-modal-close" style="position: static; font-size: 24px;" onclick="closeNotificationsModal()">×</button>
+            </div>
+
+            <div style="padding: 12px 24px; border-bottom: 1px solid var(--border-pink); background: var(--bg-milk);">
+                <input id="notifModalSearch" class="topbar-search" placeholder="Поиск по уведомлениям..." oninput="filterModalNotifications()" style="width: 100%;">
             </div>
 
             <div id="notificationsList" style="overflow-y: auto; flex-grow: 1; background: #fff;">
@@ -241,6 +239,35 @@
 
         </div>
     </div>
+
+    <style>
+        .custom-modal#alertModal { z-index: 9999 !important; }
+        .custom-modal#confirmModal { z-index: 9999 !important; }
+
+        .timeline-stepper {
+            overflow: visible;
+            padding: 24px 12px;
+            box-sizing: border-box;
+        }
+        .timeline-stepper .timeline-step {
+            position: relative;
+            box-sizing: border-box;
+        }
+        .timeline-stepper .timeline-dot,
+        .timeline-stepper .timeline-circle,
+        .timeline-stepper .step-circle {
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        @media print {
+            table { width: 100% !important; table-layout: auto !important; }
+            th, td { white-space: normal !important; word-break: break-word; }
+            .app-shell { display: block !important; }
+            .sidebar, .topbar, .view-sidebar { display: none !important; }
+            .table-wrapper, .table-shell { overflow: visible !important; max-width: none !important; }
+        }
+    </style>
 </th:block>
 </body>
 </html>

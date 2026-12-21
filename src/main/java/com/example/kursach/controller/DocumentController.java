@@ -95,11 +95,51 @@ public class DocumentController {
     @Transactional(readOnly = true)
     public ResponseEntity<?> getMyDocuments(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
-            @RequestParam("type") String categoryCode) {
+            @RequestParam("type") String categoryCode,
+            @RequestParam(value = "status", required = false) String statusFilter) {
         Long userId = extractUserId(authHeader);
         User user = userRepository.findById(userId).orElseThrow();
-        return ResponseEntity.ok(documentRepository.findMyDocsByCategoryCode(
-                userId, user.getDepartment().getDepartmentId(), categoryCode));
+        List<Document> docs = documentRepository.findMyDocsByCategoryCode(
+                userId, user.getDepartment().getDepartmentId(), categoryCode);
+
+        if (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter)) {
+            String sf = statusFilter.toUpperCase();
+            if ("COMPLETED".equals(sf)) {
+                docs = docs.stream()
+                        .filter(d -> "COMPLETED".equals(d.getStatus()) || "ARCHIVED".equals(d.getStatus()))
+                        .collect(Collectors.toList());
+            } else if ("ACTIVE".equals(sf) || "INCOMPLETE".equals(sf)) {
+                docs = docs.stream()
+                        .filter(d -> !"COMPLETED".equals(d.getStatus()) && !"ARCHIVED".equals(d.getStatus()))
+                        .collect(Collectors.toList());
+            } else {
+                docs = docs.stream()
+                        .filter(d -> sf.equals(d.getStatus()))
+                        .collect(Collectors.toList());
+            }
+        }
+
+        for (Document d : docs) {
+            if (d.getAuthor() != null) {
+                d.getAuthor().getLastName();
+                d.getAuthor().getFirstName();
+                d.getAuthor().getMiddleName();
+            }
+            if (d.getCategory() != null) {
+                d.getCategory().getName();
+                d.getCategory().getCode();
+            }
+            if (d.getDocumentType() != null) {
+                d.getDocumentType().getName();
+                d.getDocumentType().getCode();
+            }
+            if (d.getDepartment() != null) {
+                d.getDepartment().getName();
+                d.getDepartment().getCode();
+            }
+        }
+
+        return ResponseEntity.ok(docs);
     }
 
     @GetMapping("/{id}")

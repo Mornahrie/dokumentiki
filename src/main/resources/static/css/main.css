@@ -144,23 +144,26 @@ th.dragging {
  * ЗАГОЛОВКИ ТАБЛИЦ
  * ===================================================================== */
 .th-content {
+    position: relative;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 6px;
 }
 .th-title {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     flex: 1;
-    min-width: 0;                    /* чтобы текст обрезался, а не вылезал */
+    min-width: 0;
 }
 .th-title > span:first-child {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     user-select: none;
+    text-align: center;
 }
 .sort-icon {
     font-size: 12px;
@@ -171,6 +174,10 @@ th.dragging {
 .sort-icon.active { color: var(--magenta); font-weight: bold; }
 
 .filter-icon {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
     cursor: pointer;
     font-size: 14px;
     padding: 2px 6px;
@@ -802,4 +809,23 @@ tbody tr:hover td.actions-cell {
 
 .filter-option:active {
     background: var(--border-pink) !important;
+}
+
+table th:not(:last-child),
+table td:not(:last-child) {
+    border-right: 1px solid var(--border-pink);
+}
+
+th.actions-header,
+td.actions-cell {
+    text-align: center !important;
+    vertical-align: middle !important;
+}
+
+th.actions-header .th-content,
+th.actions-header .th-title,
+td.actions-cell > div,
+td.actions-cell > span {
+    justify-content: center !important;
+    text-align: center !important;
 }

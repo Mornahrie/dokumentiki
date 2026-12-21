@@ -61,12 +61,11 @@
 <body>
 
 <div class="app-shell" style="grid-template-columns: 1fr; grid-template-rows: 72px 1fr;">
-    <!-- Шапка -->
     <header class="topbar">
         <div class="topbar-left" style="gap: 24px;">
             <div class="brand"><div class="brand-mark">Д</div></div>
             <div style="display: flex; align-items: center; gap: 16px;">
-                <button class="button button--secondary" onclick="window.location.href='/main'">← Назад</button>
+                <button class="button button--secondary" onclick="goBackOrHome()">← Назад</button>
                 <h1 style="margin: 0; font-size: 20px; font-weight: 700; color: var(--text-dark);">Создание документа</h1>
             </div>
         </div>
@@ -76,11 +75,9 @@
         </div>
     </header>
 
-    <!-- Основной контент -->
     <main class="content">
         <div class="doc-view-container">
             <div class="two-col-layout">
-                <!-- Левая колонка -->
                 <div class="col">
                     <div class="section-card">
                         <h3>Основная информация</h3>
@@ -118,7 +115,6 @@
                     </div>
                 </div>
 
-                <!-- Правая колонка -->
                 <div class="col">
                     <div class="section-card">
                         <h3>Файлы</h3>
@@ -142,10 +138,6 @@
 <script th:src="@{/js/documents.js}"></script>
 
 <script>
-    // ==========================================
-    // ЛОГИКА ДИНАМИЧЕСКОГО НАЗВАНИЯ ДОКУМЕНТА
-    // ==========================================
-
     function getShortName() {
         var fullName = localStorage.getItem('fullName') || 'Пользователь';
         var parts = fullName.trim().split(/\s+/);
@@ -181,65 +173,59 @@
         }
     }
 
-    // ==========================================
-    // ФИЛЬТРАЦИЯ НОМЕНКЛАТУРЫ
-    // ==========================================
     function filterNomenclatures() {
-    var catId = parseInt(document.getElementById('categoryId').value);
-    var typeId = parseInt(document.getElementById('typeId').value);
-    var nomSelect = document.getElementById('nomenclatureId');
+        var catId = parseInt(document.getElementById('categoryId').value);
+        var typeId = parseInt(document.getElementById('typeId').value);
+        var nomSelect = document.getElementById('nomenclatureId');
 
-    if (!catId || !typeId) {
-        nomSelect.innerHTML = '<option value="">— Сначала выберите категорию и тип —</option>';
-        return;
-    }
-
-    var rawDept = localStorage.getItem('departmentId');
-    var parsedDept = rawDept ? parseInt(rawDept) : NaN;
-    var hasDeptFilter = !isNaN(parsedDept) && parsedDept > 0;
-
-    var filtered = allNomenclatures.filter(function (n) {
-        var nCatId = null;
-        if (n.categoryId != null) nCatId = Number(n.categoryId);
-        else if (n.category && n.category.categoryId != null) nCatId = Number(n.category.categoryId);
-        if (nCatId !== catId) return false;
-
-        var nTypeId = null;
-        if (n.documentTypeId != null) nTypeId = Number(n.documentTypeId);
-        else if (n.typeId != null) nTypeId = Number(n.typeId);
-        else if (n.type && n.type.documentTypeId != null) nTypeId = Number(n.type.documentTypeId);
-        else if (n.documentType && n.documentType.documentTypeId != null) nTypeId = Number(n.documentType.documentTypeId);
-        if (nTypeId !== typeId) return false;
-
-        if (hasDeptFilter) {
-            var nDeptId = null;
-            if (n.departmentId != null) nDeptId = Number(n.departmentId);
-            else if (n.department && n.department.departmentId != null) nDeptId = Number(n.department.departmentId);
-            else if (n.nomenclature && n.nomenclature.department && n.nomenclature.department.departmentId != null) {
-                nDeptId = Number(n.nomenclature.department.departmentId);
-            }
-            if (nDeptId !== null && nDeptId !== parsedDept) return false;
+        if (!catId || !typeId) {
+            nomSelect.innerHTML = '<option value="">— Сначала выберите категорию и тип —</option>';
+            return;
         }
 
-        return true;
-    });
+        var rawDept = localStorage.getItem('departmentId');
+        var parsedDept = rawDept ? parseInt(rawDept) : NaN;
+        var hasDeptFilter = !isNaN(parsedDept) && parsedDept > 0;
 
-    if (filtered.length === 0) {
-        nomSelect.innerHTML = '<option value="">— Нет подходящей номенклатуры —</option>';
-    } else {
-        nomSelect.innerHTML = '<option value="">— Выберите номенклатуру дел —</option>' +
-            filtered.map(function (n) {
-                var val = n.caseId != null ? n.caseId
-                        : (n.nomenclatureId != null ? n.nomenclatureId
-                        : (n.nomenclature && n.nomenclature.nomenclatureId != null ? n.nomenclature.nomenclatureId : ''));
-                return '<option value="' + val + '">' + escapeHtml(n.caseCode) + ' — ' + escapeHtml(n.title) + '</option>';
-            }).join('');
+        var filtered = allNomenclatures.filter(function (n) {
+            var nCatId = null;
+            if (n.categoryId != null) nCatId = Number(n.categoryId);
+            else if (n.category && n.category.categoryId != null) nCatId = Number(n.category.categoryId);
+            if (nCatId !== catId) return false;
+
+            var nTypeId = null;
+            if (n.documentTypeId != null) nTypeId = Number(n.documentTypeId);
+            else if (n.typeId != null) nTypeId = Number(n.typeId);
+            else if (n.type && n.type.documentTypeId != null) nTypeId = Number(n.type.documentTypeId);
+            else if (n.documentType && n.documentType.documentTypeId != null) nTypeId = Number(n.documentType.documentTypeId);
+            if (nTypeId !== typeId) return false;
+
+            if (hasDeptFilter) {
+                var nDeptId = null;
+                if (n.departmentId != null) nDeptId = Number(n.departmentId);
+                else if (n.department && n.department.departmentId != null) nDeptId = Number(n.department.departmentId);
+                else if (n.nomenclature && n.nomenclature.department && n.nomenclature.department.departmentId != null) {
+                    nDeptId = Number(n.nomenclature.department.departmentId);
+                }
+                if (nDeptId !== null && nDeptId !== parsedDept) return false;
+            }
+
+            return true;
+        });
+
+        if (filtered.length === 0) {
+            nomSelect.innerHTML = '<option value="">— Нет подходящей номенклатуры —</option>';
+        } else {
+            nomSelect.innerHTML = '<option value="">— Выберите номенклатуру дел —</option>' +
+                filtered.map(function (n) {
+                    var val = n.caseId != null ? n.caseId
+                            : (n.nomenclatureId != null ? n.nomenclatureId
+                            : (n.nomenclature && n.nomenclature.nomenclatureId != null ? n.nomenclature.nomenclatureId : ''));
+                    return '<option value="' + val + '">' + escapeHtml(n.caseCode) + ' — ' + escapeHtml(n.title) + '</option>';
+                }).join('');
+        }
     }
-}
 
-    // ==========================================
-    // ЗАГРУЗКА СПРАВОЧНИКОВ
-    // ==========================================
     document.addEventListener('DOMContentLoaded', async function () {
         updateGeneratedTitle();
 
@@ -259,7 +245,6 @@
             catSelect.innerHTML = '<option value="">— Выберите категорию —</option>' +
                 allCategories.map(c => `<option value="${c.categoryId}">${escapeHtml(c.name)}</option>`).join('');
 
-            // Инициализируем список номенклатур пустым (фильтрация произойдет при выборе)
             filterNomenclatures();
 
         } catch (e) {
@@ -268,34 +253,31 @@
     });
 
     function onCreateCategoryChange() {
-    var catId = parseInt(document.getElementById('categoryId').value);
-    var typeSelect = document.getElementById('typeId');
+        var catId = parseInt(document.getElementById('categoryId').value);
+        var typeSelect = document.getElementById('typeId');
 
-    if (!catId) {
-        typeSelect.innerHTML = '<option value="">— Сначала выберите категорию —</option>';
-        return;
+        if (!catId) {
+            typeSelect.innerHTML = '<option value="">— Сначала выберите категорию —</option>';
+            return;
+        }
+
+        var filteredTypes = allDocTypes.filter(function (t) {
+            var tCatId = t.categoryId != null ? Number(t.categoryId)
+                       : (t.category && t.category.categoryId != null ? Number(t.category.categoryId) : null);
+            return tCatId === catId;
+        });
+
+        if (!filteredTypes.length) {
+            typeSelect.innerHTML = '<option value="">— Нет типов для этой категории —</option>';
+            return;
+        }
+
+        typeSelect.innerHTML = '<option value="">— Выберите тип —</option>' +
+            filteredTypes.map(function (t) {
+                return '<option value="' + t.documentTypeId + '">' + escapeHtml(t.name) + '</option>';
+            }).join('');
     }
 
-    var filteredTypes = allDocTypes.filter(function (t) {
-        var tCatId = t.categoryId != null ? Number(t.categoryId)
-                   : (t.category && t.category.categoryId != null ? Number(t.category.categoryId) : null);
-        return tCatId === catId;
-    });
-
-    if (!filteredTypes.length) {
-        typeSelect.innerHTML = '<option value="">— Нет типов для этой категории —</option>';
-        return;
-    }
-
-    typeSelect.innerHTML = '<option value="">— Выберите тип —</option>' +
-        filteredTypes.map(function (t) {
-            return '<option value="' + t.documentTypeId + '">' + escapeHtml(t.name) + '</option>';
-        }).join('');
-}
-
-    // ==========================================
-    // РАБОТА С ФАЙЛАМИ И СОХРАНЕНИЕ
-    // ==========================================
     function handleFileSelect() {
         var input = document.getElementById('fileInput');
         var list = document.getElementById('fileList');
@@ -330,15 +312,31 @@
     async function saveAsDraft() {
         try {
             var doc = await createDocument();
-            if (!doc || !doc.documentId) throw new Error('Ошибка при создании');
-
+            var alertModal = document.getElementById('alertModal');
+            if (alertModal && alertModal.classList.contains('open')) {
+                return;
+            }
+            if (!doc || !doc.documentId) {
+                return;
+            }
             await uploadFiles(doc.documentId);
+            var alertModal2 = document.getElementById('alertModal');
+            if (alertModal2 && alertModal2.classList.contains('open')) {
+                return;
+            }
             showAlert('Успех', 'Документ сохранён как черновик');
-            window.location.href = '/main';
+            window.location.replace('/main');
         } catch (e) {
             showAlert('Ошибка', e.message);
         }
     }
+    function goBackOrHome() {
+    if (window.history.length > 1 && document.referrer && document.referrer.indexOf(location.origin) === 0) {
+        window.history.back();
+    } else {
+        window.location.replace('/main');
+    }
+}
 </script>
 </body>
 </html>

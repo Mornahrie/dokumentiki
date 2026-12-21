@@ -9,9 +9,16 @@ import java.util.Optional;
 
 @Repository
 public interface DocTypeRepository extends JpaRepository<DocType, Long> {
-    Optional<DocType> findByCode(String code);
+
+    Optional<DocType> findByCategoryCategoryIdAndCode(Long categoryId, String code);
+
+    Optional<DocType> findByCategoryCategoryIdAndCodeAndIsActiveTrue(Long categoryId, String code);
+
+    boolean existsByCategoryCategoryIdAndCode(Long categoryId, String code);
+
+    List<DocType> findByCode(String code);
+
     Optional<DocType> findByName(String name);
-    boolean existsByCode(String code);
 
     List<DocType> findByIsActiveTrue();
     List<DocType> findByCategoryCategoryId(Long categoryId);

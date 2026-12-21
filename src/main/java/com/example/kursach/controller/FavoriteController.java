@@ -61,9 +61,39 @@ public class FavoriteController {
             m.put("favoriteId", f.getFavoriteId());
             m.put("documentId", d.getDocumentId());
             m.put("title", d.getTitle());
+            m.put("content", d.getContent());
             m.put("status", d.getStatus());
             m.put("registrationNumber", d.getRegistrationNumber());
+            m.put("registrationDate", d.getRegistrationDate());
             m.put("createdAt", d.getCreatedAt());
+            m.put("updatedAt", d.getUpdatedAt());
+            m.put("completedAt", d.getCompletedAt());
+            m.put("deadline", d.getDeadline());
+            if (d.getAuthor() != null) {
+                User a = d.getAuthor();
+                Map<String, Object> authorObj = new LinkedHashMap<>();
+                authorObj.put("userId", a.getUserId());
+                authorObj.put("tabNumber", a.getTabNumber());
+                authorObj.put("lastName", a.getLastName());
+                authorObj.put("firstName", a.getFirstName());
+                authorObj.put("middleName", a.getMiddleName());
+                m.put("author", authorObj);
+                m.put("authorName", buildShortName(a));
+                m.put("authorId", a.getUserId());
+            } else {
+                m.put("author", null);
+                m.put("authorName", "—");
+            }
+            if (d.getCategory() != null) {
+                m.put("categoryName", d.getCategory().getName());
+                m.put("categoryCode", d.getCategory().getCode());
+            }
+            if (d.getDocumentType() != null) {
+                m.put("typeName", d.getDocumentType().getName());
+            }
+            if (d.getDepartment() != null) {
+                m.put("departmentName", d.getDepartment().getName());
+            }
             result.add(m);
         }
         return ResponseEntity.ok(result);
@@ -83,14 +113,41 @@ public class FavoriteController {
             m.put("favoriteId", f.getFavoriteId());
             m.put("routeId", r.getRouteId());
             if (r.getDocument() != null) {
-                m.put("documentId", r.getDocument().getDocumentId());
-                m.put("documentTitle", r.getDocument().getTitle());
-                m.put("registrationNumber", r.getDocument().getRegistrationNumber());
+                Document d = r.getDocument();
+                m.put("documentId", d.getDocumentId());
+                m.put("documentTitle", d.getTitle());
+                m.put("title", d.getTitle());
+                m.put("content", d.getContent());
+                m.put("registrationNumber", d.getRegistrationNumber());
+                m.put("documentStatus", d.getStatus());
+                if (d.getAuthor() != null) {
+                    User a = d.getAuthor();
+                    Map<String, Object> authorObj = new LinkedHashMap<>();
+                    authorObj.put("userId", a.getUserId());
+                    authorObj.put("tabNumber", a.getTabNumber());
+                    authorObj.put("lastName", a.getLastName());
+                    authorObj.put("firstName", a.getFirstName());
+                    authorObj.put("middleName", a.getMiddleName());
+                    m.put("author", authorObj);
+                    m.put("authorName", buildShortName(a));
+                    m.put("authorId", a.getUserId());
+                } else {
+                    m.put("author", null);
+                    m.put("authorName", "—");
+                }
+                if (d.getCategory() != null) {
+                    m.put("categoryName", d.getCategory().getName());
+                    m.put("categoryCode", d.getCategory().getCode());
+                }
+                if (d.getDocumentType() != null) {
+                    m.put("typeName", d.getDocumentType().getName());
+                }
             }
             m.put("status", r.getStatus());
             m.put("stepNumber", r.getStepNumber());
             m.put("deadline", r.getDeadline());
             m.put("actionName", r.getAction() != null ? r.getAction().getName() : null);
+            m.put("actionCode", r.getAction() != null ? r.getAction().getCode() : null);
             result.add(m);
         }
         return ResponseEntity.ok(result);
@@ -182,5 +239,16 @@ public class FavoriteController {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private String buildShortName(User u) {
+        if (u == null) return "—";
+        String ln = u.getLastName() == null ? "" : u.getLastName();
+        String fn = u.getFirstName() == null ? "" : u.getFirstName();
+        String mn = u.getMiddleName() == null ? "" : u.getMiddleName();
+        StringBuilder sb = new StringBuilder(ln);
+        if (!fn.isEmpty()) sb.append(' ').append(fn.charAt(0)).append('.');
+        if (!mn.isEmpty()) sb.append(' ').append(mn.charAt(0)).append('.');
+        return sb.toString().trim();
     }
 }
