@@ -488,23 +488,33 @@ function renderNotificationsList(items) {
     var listEl = document.getElementById('notifList');
     if (!listEl) return;
     if (!items || items.length === 0) {
-        listEl.innerHTML = '<div class="muted" style="padding: 32px; text-align: center; border: 1px dashed var(--border-pink); border-radius: 16px;">Нет уведомлений</div>';
+        listEl.innerHTML = '<div class="muted" style="padding: 32px; text-align: center; border: 1px dashed var(--border-pink); border-radius: 16px; width: 100%; box-sizing: border-box;">Нет уведомлений</div>';
         return;
     }
     var html = '';
     items.forEach(function (n) {
         var isUnread = !n.isRead;
-        html += '<div class="notification-card ' + (isUnread ? 'unread' : '') + '" style="padding: 20px; border: 1px solid ' + (isUnread ? 'var(--magenta)' : 'var(--border-pink)') + '; border-radius: 12px; background: ' + (isUnread ? 'var(--bg-pink-light)' : '#fff') + '; box-shadow: 0 4px 12px rgba(217, 17, 105, 0.04);">' +
-            '<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 16px;">' +
-                '<div style="font-weight: 700; font-size: 16px; color: var(--text-dark); line-height: 1.3;">' + escapeHtml(n.title) + '</div>' +
-                '<div style="font-size: 13px; color: var(--text-muted); white-space: nowrap;">' + new Date(n.createdAt).toLocaleString('ru-RU') + '</div>' +
-            '</div>' +
-            '<div style="font-size: 14px; color: var(--text-dark); margin-bottom: 16px; line-height: 1.5;">' + escapeHtml(n.message || '') + '</div>' +
-            '<div style="display: flex; gap: 12px; align-items: center;">' +
-                (isUnread ? '<button class="button button--secondary" style="padding: 6px 16px; height: 32px; font-size: 13px;" onclick="markNotifRead(' + n.notificationId + ')">Отметить прочитанным</button>' : '') +
-                (n.documentId ? '<button class="button button--primary" style="padding: 6px 16px; height: 32px; font-size: 13px;" onclick="openDocumentView(' + n.documentId + ')">Перейти к документу</button>' : '') +
-            '</div>' +
-        '</div>';
+        html +=
+            '<div class="notification-card ' + (isUnread ? 'unread' : '') + '" ' +
+                 'style="' +
+                     'display: flex; flex-direction: column;' +
+                     'width: 100%; min-width: 0; box-sizing: border-box;' +
+                     'padding: 20px;' +
+                     'border: 1px solid ' + (isUnread ? 'var(--magenta)' : 'var(--border-pink)') + ';' +
+                     'border-radius: 12px;' +
+                     'background: ' + (isUnread ? 'var(--bg-pink-light)' : '#fff') + ';' +
+                     'box-shadow: 0 4px 12px rgba(217, 17, 105, 0.04);' +
+                 '">' +
+                '<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 16px; width: 100%; min-width: 0;">' +
+                    '<div style="font-weight: 700; font-size: 16px; color: var(--text-dark); line-height: 1.3; word-break: break-word; min-width: 0; flex: 1 1 auto;">' + escapeHtml(n.title) + '</div>' +
+                    '<div style="font-size: 13px; color: var(--text-muted); white-space: nowrap; flex: 0 0 auto;">' + new Date(n.createdAt).toLocaleString('ru-RU') + '</div>' +
+                '</div>' +
+                '<div style="font-size: 14px; color: var(--text-dark); margin-bottom: 16px; line-height: 1.5; white-space: pre-line; word-break: break-word;">' + escapeHtml(n.message || '') + '</div>' +
+                '<div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">' +
+                    (isUnread ? '<button class="button button--secondary" style="padding: 6px 16px; height: 32px; font-size: 13px;" onclick="markNotifRead(' + n.notificationId + ')">Отметить прочитанным</button>' : '') +
+                    (n.documentId ? '<button class="button button--primary" style="padding: 6px 16px; height: 32px; font-size: 13px;" onclick="openDocumentView(' + n.documentId + ')">Перейти к документу</button>' : '') +
+                '</div>' +
+            '</div>';
     });
     listEl.innerHTML = html;
 }
@@ -513,23 +523,31 @@ function renderNotifListTo(elId, items, emptyMessage) {
     var listEl = document.getElementById(elId);
     if (!listEl) return;
     if (!items || items.length === 0) {
-        listEl.innerHTML = '<div class="muted" style="padding: 32px; text-align: center;">' + escapeHtml(emptyMessage || 'Нет уведомлений') + '</div>';
+        listEl.innerHTML = '<div class="muted" style="padding: 32px; text-align: center; width: 100%; box-sizing: border-box;">' + escapeHtml(emptyMessage || 'Нет уведомлений') + '</div>';
         return;
     }
     var html = '';
     items.forEach(function (n) {
         var isUnread = !n.isRead;
-        html += '<div class="notification-card ' + (isUnread ? 'unread' : '') + '" style="padding: 16px 20px; border-bottom: 1px solid var(--border-pink); background: ' + (isUnread ? 'var(--bg-pink-light)' : '#fff') + ';">' +
-            '<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 16px;">' +
-                '<div style="font-weight: 700; font-size: 15px; color: var(--text-dark); line-height: 1.3;">' + escapeHtml(n.title) + '</div>' +
-                '<div style="font-size: 12px; color: var(--text-muted); white-space: nowrap;">' + new Date(n.createdAt).toLocaleString('ru-RU') + '</div>' +
-            '</div>' +
-            '<div style="font-size: 14px; color: var(--text-dark); margin-bottom: 12px; line-height: 1.5;">' + escapeHtml(n.message || '') + '</div>' +
-            '<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">' +
-                (isUnread ? '<button class="button button--secondary" style="padding: 4px 12px; height: 28px; font-size: 12px;" onclick="markNotifRead(' + n.notificationId + ')">Прочитано</button>' : '') +
-                (n.documentId ? '<button class="button button--primary" style="padding: 4px 12px; height: 28px; font-size: 12px;" onclick="openDocumentView(' + n.documentId + ')">Перейти</button>' : '') +
-            '</div>' +
-        '</div>';
+        html +=
+            '<div class="notification-card ' + (isUnread ? 'unread' : '') + '" ' +
+                 'style="' +
+                     'display: flex; flex-direction: column;' +
+                     'width: 100%; min-width: 0; box-sizing: border-box;' +
+                     'padding: 16px 20px;' +
+                     'border-bottom: 1px solid var(--border-pink);' +
+                     'background: ' + (isUnread ? 'var(--bg-pink-light)' : '#fff') + ';' +
+                 '">' +
+                '<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 16px; width: 100%; min-width: 0;">' +
+                    '<div style="font-weight: 700; font-size: 15px; color: var(--text-dark); line-height: 1.3; word-break: break-word; min-width: 0; flex: 1 1 auto;">' + escapeHtml(n.title) + '</div>' +
+                    '<div style="font-size: 12px; color: var(--text-muted); white-space: nowrap; flex: 0 0 auto;">' + new Date(n.createdAt).toLocaleString('ru-RU') + '</div>' +
+                '</div>' +
+                '<div style="font-size: 14px; color: var(--text-dark); margin-bottom: 12px; line-height: 1.5; white-space: pre-line; word-break: break-word;">' + escapeHtml(n.message || '') + '</div>' +
+                '<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">' +
+                    (isUnread ? '<button class="button button--secondary" style="padding: 4px 12px; height: 28px; font-size: 12px;" onclick="markNotifRead(' + n.notificationId + ')">Прочитано</button>' : '') +
+                    (n.documentId ? '<button class="button button--primary" style="padding: 4px 12px; height: 28px; font-size: 12px;" onclick="openDocumentView(' + n.documentId + ')">Перейти</button>' : '') +
+                '</div>' +
+            '</div>';
     });
     listEl.innerHTML = html;
 }
@@ -650,7 +668,7 @@ async function loadSection(section) {
                     '<h2 style="margin: 0; font-size: 20px; color: var(--text-dark);">Все уведомления</h2>' +
                     '<button class="button button--secondary" onclick="markAllNotificationsRead()">Прочитать все</button>' +
                 '</div>' +
-                '<div style="display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; max-width: 900px; margin-left: auto; margin-right: auto;">' +
+                '<div style="display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; width: 100%;">' +
                     '<input id="notifSearch" class="topbar-search" placeholder="Поиск по уведомлениям..." oninput="applyNotifFilters()" style="flex: 1; min-width: 200px;">' +
                     '<select id="notifReadFilter" onchange="applyNotifFilters()" style="padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-pink); background: #fff; font-size: 14px; height: 40px;">' +
                         '<option value="ALL">Все</option>' +
@@ -664,7 +682,7 @@ async function loadSection(section) {
                         '<option value="TITLE_DESC">По названию (Я-А)</option>' +
                     '</select>' +
                 '</div>' +
-                '<div id="notifList" style="display: flex; flex-direction: column; gap: 16px; max-width: 900px; margin: 0 auto;"></div>' +
+                '<div id="notifList" style="display: flex; flex-direction: column; gap: 16px; width: 100%; box-sizing: border-box;"></div>' +
             '</div>';
 
             tableContainer.innerHTML = html;

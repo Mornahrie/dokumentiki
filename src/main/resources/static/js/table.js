@@ -119,83 +119,96 @@ function ensureDefaultDateSort(data) {
 /* =========================================================
  * Рендер основной таблицы
  * ========================================================= */
-function renderTable(containerId, data, columns, isClickable, extraActions) {
+
+function renderTable(containerId, data, cols, withCheckbox, actionsRenderer) {
     var container = document.getElementById(containerId);
     if (!container) return;
 
-    var sectionKey = currentSection ? (currentSection.type + ':' + currentSection.code) : 'default';
-
-    if (!tableColumnOrders[sectionKey]) {
-        tableColumnOrders[sectionKey] = columns.map(function (c) { return c.key; });
-    } else {
-        columns.forEach(function (c) {
-            if (tableColumnOrders[sectionKey].indexOf(c.key) === -1) {
-                tableColumnOrders[sectionKey].push(c.key);
-            }
-        });
-    }
-
-    var orderedCols = columns.slice().sort(function (a, b) {
-        return tableColumnOrders[sectionKey].indexOf(a.key) - tableColumnOrders[sectionKey].indexOf(b.key);
+    var rows = Array.isArray(data) ? data : [];
+    var visibleCols = (cols || []).filter(function (c) {
+        return columnVisibility[c.key] !== false;
     });
 
-    var visibleCols = orderedCols.filter(function (c) { return columnVisibility[c.key] !== false; });
+    // Считаем количество колонок для colspan пустой строки
+    var colCount = visibleCols.length
+        + (withCheckbox ? 1 : 0)
+        + (actionsRenderer ? 1 : 0);
 
-    if (!data.length) {
-        container.innerHTML = '<div class="muted" style="padding:32px;text-align:center;">Нет данных</div>';
-        renderColumnToggles(columns);
-        return;
+    var html = '<table class="data-table">';
+
+    // ----- THEAD: рисуется ВСЕГДА -----
+    html += '<thead><tr>';
+
+    if (withCheckbox) {
+        html += '<th class="col-checkbox">' +
+                '<input type="checkbox" onclick="toggleAllRows(this)">' +
+                '</th>';
     }
 
-    var html = '<table><thead><tr>';
-    visibleCols.forEach(function (col) {
-        var isSorted = sortConfig.key === col.key;
-        var sortIcon = isSorted ? (sortConfig.direction === 'asc' ? '↑' : '↓') : '⇅';
-        var isFiltered = activeFilters[col.key] ? 'active' : '';
-
-        var widthStyle = '';
-        if (columnWidths[sectionKey] && columnWidths[sectionKey][col.key]) {
-            widthStyle = 'style="width: ' + columnWidths[sectionKey][col.key] + 'px; min-width: ' + columnWidths[sectionKey][col.key] + 'px;"';
+    visibleCols.forEach(function (c) {
+        var sortIndicator = '';
+        if (sortConfig && sortConfig.key === c.key) {
+            sortIndicator = sortConfig.direction === 'asc' ? ' ▲' : ' ▼';
         }
-
-        html += '<th data-key="' + col.key + '" ' + widthStyle + '>' +
-            '<div class="th-content">' +
-                '<div class="th-title" onclick="handleSort(\'' + col.key + '\')">' +
-                    '<span>' + col.label + '</span>' +
-                    '<span class="sort-icon ' + (isSorted ? 'active' : '') + '">' + sortIcon + '</span>' +
-                '</div>' +
-                '<span class="filter-icon ' + isFiltered + '" onclick="openFilterPopover(event, \'' + col.key + '\', \'' + col.label + '\')">⏷</span>' +
-            '</div></th>';
+        var sortable = c.sortable !== false && c.noSort !== true;
+        var thClass = sortable ? 'sortable' : '';
+        var onclick = sortable
+            ? ' onclick="toggleSort(\'' + escapeHtml(c.key) + '\')"'
+            : '';
+        html += '<th class="' + thClass + '" data-key="' + escapeHtml(c.key) + '"' + onclick + '>' +
+                escapeHtml(c.label || c.key) + sortIndicator +
+                '</th>';
     });
-    if (extraActions) html += '<th class="actions-header">Действия</th>';
-    html += '</tr></thead><tbody>';
 
-    data.slice(0, pageSize).forEach(function (row) {
-        var clickAttr = isClickable ? 'onclick="openDocumentView(' + row.documentId + ')"' : '';
-        html += '<tr ' + clickAttr + '>';
-        visibleCols.forEach(function (col) {
-            var val = row;
-            col.key.split('.').forEach(function (k) { if (val) val = val[k]; });
-            if (col.fmt) val = col.fmt(val, row);
+    if (actionsRenderer) {
+        html += '<th class="col-actions">Действия</th>';
+    }
 
-            var widthStyle = '';
-            if (columnWidths[sectionKey] && columnWidths[sectionKey][col.key]) {
-                widthStyle = 'style="width: ' + columnWidths[sectionKey][col.key] + 'px; min-width: ' + columnWidths[sectionKey][col.key] + 'px;"';
+    html += '</tr></thead>';
+
+    // ----- TBODY -----
+    html += '<tbody>';
+
+    if (rows.length === 0) {
+        // Пустое состояние: строка на всю ширину таблицы
+        html += '<tr class="empty-row"><td colspan="' + colCount + '" ' +
+                'style="text-align:center; padding:32px; color:#888; font-style:italic;">' +
+                'Нет данных' +
+                '</td></tr>';
+    } else {
+        rows.forEach(function (row) {
+            html += '<tr>';
+
+            if (withCheckbox) {
+                html += '<td class="col-checkbox">' +
+                        '<input type="checkbox" class="row-checkbox" ' +
+                        'value="' + escapeHtml(row.id != null ? row.id : '') + '">' +
+                        '</td>';
             }
 
-            html += '<td ' + widthStyle + '>' + (val == null ? '—' : val) + '</td>';
-        });
-        if (extraActions) html += '<td class="actions-cell" onclick="event.stopPropagation()">' + extraActions(row) + '</td>';
-        html += '</tr>';
-    });
-    html += '</tbody></table>';
-    container.innerHTML = html;
-    renderColumnToggles(columns);
+            visibleCols.forEach(function (c) {
+                var val;
+                if (typeof c.fmt === 'function') {
+                    val = c.fmt(row[c.key], row);
+                } else if (row[c.key] == null) {
+                    val = '—';
+                } else {
+                    val = escapeHtml(row[c.key]);
+                }
+                html += '<td>' + val + '</td>';
+            });
 
-    var tableEl = container.querySelector('table');
-    if (tableEl) {
-        makeTableResizableAndReorderable(tableEl);
+            if (actionsRenderer) {
+                html += '<td class="col-actions">' + actionsRenderer(row) + '</td>';
+            }
+
+            html += '</tr>';
+        });
     }
+
+    html += '</tbody></table>';
+
+    container.innerHTML = html;
 }
 
 /* =========================================================
