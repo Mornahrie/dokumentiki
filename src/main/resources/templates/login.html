@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <title>Вход в систему</title>
     <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <script>
+        if (localStorage.getItem('token')) {
+            window.location.replace('/main');
+        }
+    </script>
     <style>
         .success-modal-icon {
             width: 64px; height: 64px; border-radius: 50%;
@@ -68,10 +73,6 @@
 </div>
 
 <script>
-    if (localStorage.getItem('token')) {
-        window.location.replace('/main');
-    }
-
     let tempToken = null;
     let pendingUserData = null;
 
@@ -177,6 +178,7 @@
         localStorage.setItem('fullName', data.fullName);
         localStorage.setItem('roleCode', (data.roleCode || 'EMPLOYEE').toUpperCase());
         localStorage.setItem('role', data.roleName || data.roleCode);
+        // replace — не оставляем /login в истории
         window.location.replace('/main');
     }
 

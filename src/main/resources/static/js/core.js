@@ -4,7 +4,7 @@ var token = localStorage.getItem('token');
 var roleCode = (localStorage.getItem('roleCode') || 'EMPLOYEE').toUpperCase();
 var isAdmin = roleCode === 'ADMIN';
 var currentUserId = parseInt(localStorage.getItem('userId'));
-if (!token) window.location.href = '/login';
+if (!token) window.location.replace('/login');
 
 var STATUS_MAP = {
     'DRAFT': 'Черновик',
@@ -120,8 +120,13 @@ function formatSize(b) {
 }
 
 function logout() {
-    localStorage.clear();
-    window.location.href = '/login';
+    localStorage.removeItem('token');
+    localStorage.removeItem('userId');
+    localStorage.removeItem('fullName');
+    localStorage.removeItem('roleCode');
+    localStorage.removeItem('role');
+    localStorage.removeItem('departmentId');
+    window.location.replace('/login');
 }
 
 function shortName(u) {
@@ -306,13 +311,19 @@ async function toggleFavorite(type, id, btnEl) {
 }
 
 function getDocActions(row) {
-    const id = row.documentId;
-    return '<button class="action-link" onclick="openDocumentView(' + id + ')">Открыть</button>';
+    const id = row && row.documentId;
+    if (id === null || id === undefined || id === '' || id === 'null') {
+        return '<span class="muted" style="font-size:12px;">Нет данных</span>';
+    }
+    return '<button class="action-link" onclick="openDocumentView(' + Number(id) + ')">Открыть</button>';
 }
 
 function getTaskActions(row) {
-    const docId = row.documentId;
-    return '<button class="action-link" onclick="openDocumentView(' + docId + ')">Открыть</button>';
+    const docId = row && row.documentId;
+    if (docId === null || docId === undefined || docId === '' || docId === 'null') {
+        return '<span class="muted" style="font-size:12px;">Нет документа</span>';
+    }
+    return '<button class="action-link" onclick="openDocumentView(' + Number(docId) + ')">Открыть</button>';
 }
 
 function toggleGroup(btn) {
@@ -335,9 +346,12 @@ function renderSidebar() {
 
     let html = '<p class="sidebar-label">Разделы</p><nav>';
 
+    // ====== ПРОБЛЕМА 5: все группы по умолчанию ЗАКРЫТЫ ======
+    // display: none + иконка "+"
+
     html += '<div class="nav-group">';
-    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Задачи</span><span>−</span></button>';
-    html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Задачи</span><span>+</span></button>';
+    html += '<div class="nav-group__items" style="display: none; flex-direction: column;">';
 
     TASKS.forEach(t => {
         html += `<button class="nav-item" data-key="task:${t.code}" onclick="loadSection({type:'task', code:'${t.code}'})">${t.name}</button>`;
@@ -345,22 +359,22 @@ function renderSidebar() {
     html += '</div></div>';
 
     html += '<div class="nav-group">';
-    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Исходящие</span><span>−</span></button>';
-    html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Исходящие</span><span>+</span></button>';
+    html += '<div class="nav-group__items" style="display: none; flex-direction: column;">';
     html += `<button class="nav-item" data-key="outgoing:DOCUMENTS" onclick="loadSection({type:'outgoing', code:'DOCUMENTS'})">Документы</button>`;
     html += `<button class="nav-item" data-key="outgoing:TASKS" onclick="loadSection({type:'outgoing', code:'TASKS'})">Задачи</button>`;
     html += '</div></div>';
 
     html += '<div class="nav-group">';
-    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Избранное</span><span>−</span></button>';
-    html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Избранное</span><span>+</span></button>';
+    html += '<div class="nav-group__items" style="display: none; flex-direction: column;">';
     html += `<button class="nav-item" data-key="favorite:DOCUMENTS" onclick="loadSection({type:'favorite', code:'DOCUMENTS'})">Документы</button>`;
     html += `<button class="nav-item" data-key="favorite:TASKS" onclick="loadSection({type:'favorite', code:'TASKS'})">Задачи</button>`;
     html += '</div></div>';
 
     html += '<div class="nav-group">';
-    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Уведомления</span><span>−</span></button>';
-    html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Уведомления</span><span>+</span></button>';
+    html += '<div class="nav-group__items" style="display: none; flex-direction: column;">';
     html += `<button class="nav-item" data-key="notifications:ALL" onclick="loadSection({type:'notifications', code:'ALL'})">
                 <span>Все уведомления</span>
                 <span id="notifSidebarBadge" class="sidebar-badge" style="display:none;">0</span>
@@ -368,8 +382,8 @@ function renderSidebar() {
     html += '</div></div>';
 
     html += '<div class="nav-group">';
-    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Категории документов</span><span>−</span></button>';
-    html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+    html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Категории документов</span><span>+</span></button>';
+    html += '<div class="nav-group__items" style="display: none; flex-direction: column;">';
     if (!CATEGORIES || CATEGORIES.length === 0) {
         html += '<div class="muted" style="padding: 8px 16px; font-size: 12px;">Нет активных категорий</div>';
     } else {
@@ -381,8 +395,8 @@ function renderSidebar() {
 
     if (isAdmin) {
         html += '<div class="nav-group">';
-        html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Администрирование</span><span>−</span></button>';
-        html += '<div class="nav-group__items" style="display: flex; flex-direction: column;">';
+        html += '<button class="nav-group__title" onclick="toggleGroup(this)"><span>Администрирование</span><span>+</span></button>';
+        html += '<div class="nav-group__items" style="display: none; flex-direction: column;">';
         ADMIN_SECTIONS.forEach(a => {
             html += `<button class="nav-item" data-key="admin:${a.code}" onclick="loadSection({type:'admin', code:'${a.code}'})">${a.name}</button>`;
         });
@@ -605,7 +619,18 @@ async function loadSection(section) {
 
     document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('nav-item--active'));
     const navEl = document.querySelector(`.nav-item[data-key="${section.type}:${section.code}"]`);
-    if (navEl) navEl.classList.add('nav-item--active');
+    if (navEl) {
+        navEl.classList.add('nav-item--active');
+        var parentGroup = navEl.closest('.nav-group');
+        if (parentGroup) {
+            var items = parentGroup.querySelector('.nav-group__items');
+            var icon = parentGroup.querySelector('.nav-group__title span:last-child');
+            if (items && items.style.display === 'none') {
+                items.style.display = 'flex';
+                if (icon) icon.textContent = '−';
+            }
+        }
+    }
 
     try {
         const headers = { 'Authorization': 'Bearer ' + token };

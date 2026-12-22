@@ -35,8 +35,6 @@ loadTableSettings();
 
 /* =========================================================
  * ГЛОБАЛЬНЫЙ ПОИСК
- * (renderSidebar, loadSection, selectSection, toggleGroup,
- *  toggleDraftsVisibility — УДАЛЕНЫ, они живут в core.js)
  * ========================================================= */
 async function handleGlobalSearch(e) {
     if (e.key !== 'Enter') return;
@@ -71,11 +69,50 @@ async function handleGlobalSearch(e) {
         currentData = data;
         currentSection = { type: 'doc', code: 'SEARCH' };
         activeFilters = {};
-        sortConfig = { key: null, direction: 'asc' };
+        // Сброс сортировки — applySearch автоматически включит сортировку по дате (новые первыми)
+        sortConfig = { key: null, direction: 'desc' };
         applySearch();
     } catch (error) {
         container.innerHTML = '<div class="muted" style="padding:32px;text-align:center;color:#b00020;">'
             + escapeHtml(error.message) + '</div>';
+    }
+}
+
+/* =========================================================
+ * АВТОСОРТИРОВКА ПО ДАТЕ (ПРОБЛЕМА 3)
+ * Если пользователь не выбрал сортировку — ищем первое
+ * поле-дату в данных и сортируем по убыванию (новые первыми).
+ * ========================================================= */
+function ensureDefaultDateSort(data) {
+    // Если сортировка уже выбрана пользователем — не трогаем
+    if (sortConfig && sortConfig.key) return;
+    if (!data || !data.length) return;
+
+    // Список вероятных полей с датами. Порядок — приоритет поиска.
+    var directFields = ['createdAt', 'updatedAt', 'deadline', 'registrationDate', 'uploadedAt', 'sentAt', 'completedAt'];
+
+    for (var i = 0; i < directFields.length; i++) {
+        var f = directFields[i];
+        if (Object.prototype.hasOwnProperty.call(data[0], f) && data[0][f] != null) {
+            sortConfig = { key: f, direction: 'desc' };
+            return;
+        }
+    }
+
+    // Вложенные поля (route.createdAt, document.createdAt и т.п.)
+    var nestedFields = ['route.createdAt', 'route.deadline', 'document.createdAt', 'document.registrationDate'];
+    for (var j = 0; j < nestedFields.length; j++) {
+        var nf = nestedFields[j];
+        var val = data[0];
+        var found = true;
+        nf.split('.').forEach(function (k) {
+            if (val == null) { found = false; return; }
+            val = val[k];
+        });
+        if (found && val != null) {
+            sortConfig = { key: nf, direction: 'desc' };
+            return;
+        }
     }
 }
 
@@ -360,13 +397,27 @@ function handleSort(key) {
 }
 
 function sortData(data) {
-    if (!sortConfig.key) return data;
+    if (!sortConfig || !sortConfig.key) return data;
     return data.slice().sort(function (a, b) {
         var valA = a, valB = b;
         sortConfig.key.split('.').forEach(function (k) { if (valA) valA = valA[k]; });
         sortConfig.key.split('.').forEach(function (k) { if (valB) valB = valB[k]; });
+
+        if (valA == null && valB == null) return 0;
         if (valA == null) return 1;
         if (valB == null) return -1;
+
+        // Проверяем, являются ли значения ISO-датами (YYYY-MM-DD...)
+        var isIsoDateA = (typeof valA === 'string') && /^\d{4}-\d{2}-\d{2}/.test(valA);
+        var isIsoDateB = (typeof valB === 'string') && /^\d{4}-\d{2}-\d{2}/.test(valB);
+        if (isIsoDateA && isIsoDateB) {
+            var ta = Date.parse(valA);
+            var tb = Date.parse(valB);
+            if (!isNaN(ta) && !isNaN(tb)) {
+                return sortConfig.direction === 'asc' ? ta - tb : tb - ta;
+            }
+        }
+
         var strA = String(valA).toLowerCase();
         var strB = String(valB).toLowerCase();
         if (strA < strB) return sortConfig.direction === 'asc' ? -1 : 1;
@@ -529,12 +580,16 @@ function applySearch() {
         return true;
     });
 
+    // ====== ПРОБЛЕМА 3: автосортировка по дате (новые первыми) ======
+    // Если пользователь не выбрал сортировку — включаем по createdAt/updatedAt desc
+    ensureDefaultDateSort(filtered);
+    // ================================================================
+
     filtered = sortData(filtered);
     var countEl = document.getElementById('docCount');
     if (countEl) countEl.textContent = filtered.length;
 
     if (currentSection.code === 'SEARCH') {
-        // Глобальный поиск — добавляем действия (звездочку и открытие)
         renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, false, row => getDocActions(row));
     } else if (currentSection.type === 'incoming') {
         renderTable('tableContainer', filtered, ALL_TASK_COLUMNS, false, row => getTaskActions(row));
@@ -553,7 +608,6 @@ function applySearch() {
     } else if (currentSection.type === 'task') {
         renderTable('tableContainer', filtered, ALL_TASK_COLUMNS, false, row => getTaskActions(row));
     } else if (currentSection.type === 'doc') {
-        // Категории документов — добавляем действия (звездочку и открытие)
         renderTable('tableContainer', filtered, ALL_DOC_COLUMNS, false, row => getDocActions(row));
     } else if (currentSection.type === 'admin' && currentSection.code === 'REFERENCE') {
         renderRefTable(filtered);

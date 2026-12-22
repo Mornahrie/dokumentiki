@@ -252,7 +252,7 @@ async function submitRoute() {
             );
             closeRouteModal();
             showAlert('Успех', 'Маршрут отправлен!');
-            openDocumentView(currentRouteDocId);
+            await openDocumentView(currentRouteDocId);
         } else {
             const doc = await createDocument();
             if (!doc || !doc.documentId) {
@@ -265,7 +265,7 @@ async function submitRoute() {
             );
             closeRouteModal();
             showAlert('Успех', 'Документ создан и отправлен по маршруту.');
-            window.location.href = '/main';
+            window.location.replace('/main');
         }
     } catch (e) {
         if(modalError) {
@@ -512,13 +512,25 @@ async function openDocumentView(id) {
                             && doc.status !== 'COMPLETED'
                             && doc.status !== 'ARCHIVED');
 
+        // ====== ПРОБЛЕМА 1: разрешаем создавать НОВЫЕ ветки маршрута ======
+        // Кнопка "Направить по маршруту" показывается, если:
+        //   1) сервер явно разрешил (data.canCreateRoute === true), ИЛИ
+        //   2) пользователь — автор/админ И документ НЕ в финальном статусе.
+        // Промежуточные статусы (IN_PROGRESS, ON_ROUTE и т.п.) НЕ скрывают кнопку —
+        // это позволяет добавить параллельную ветку к уже идущему маршруту.
+        // Решение о допустимости принимает бэкенд (см. DocumentController#createRoute).
+        var isFinalStatus = (doc.status === 'COMPLETED' || doc.status === 'ARCHIVED');
+        var canCreateRoute =
+            (data.canCreateRoute === true) ||
+            ((isAuthor || isAdmin) && !isFinalStatus);
+
         function showBtn(btnId, show) {
             var el = document.getElementById(btnId);
             if (el) el.style.display = show ? 'inline-block' : 'none';
         }
 
         showBtn('btnEditDoc',        canEdit);
-        showBtn('btnCreateRoute',    canEdit && isEditableStatus);
+        showBtn('btnCreateRoute',    canCreateRoute);
         showBtn('btnAddFileVersion', canAddFile);
         showBtn('btnRegisterDoc',    data.canRegister === true);
 
@@ -659,15 +671,13 @@ async function openDocumentView(id) {
     }
 }
 
-// === НОВАЯ ФУНКЦИЯ ДЛЯ ПЕРЕКЛЮЧЕНИЯ ИЗБРАННОГО ИЗ КАРТОЧКИ ===
+// === ПЕРЕКЛЮЧЕНИЕ ИЗБРАННОГО ИЗ КАРТОЧКИ ===
 async function toggleFavoriteFromDocView() {
     var btn = document.getElementById('btnFavoriteDoc');
     if (!btn || !currentDocId) return;
 
-    // Вызываем стандартную функцию из core.js
     await toggleFavorite('doc', currentDocId, btn);
 
-    // Переопределяем текст кнопки, так как core.js ставит только звездочку
     var isFav = favoriteDocIds.has(currentDocId);
     btn.innerHTML = isFav ? '★ В избранном' : '☆ В избранное';
     btn.classList.toggle('is-favorite', isFav);

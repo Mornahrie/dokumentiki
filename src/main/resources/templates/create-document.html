@@ -331,11 +331,19 @@
         }
     }
     function goBackOrHome() {
-    if (window.history.length > 1 && document.referrer && document.referrer.indexOf(location.origin) === 0) {
+    var sameOriginReferrer = false;
+    try {
+        if (document.referrer) {
+            sameOriginReferrer = (new URL(document.referrer)).origin === location.origin;
+        }
+    } catch (e) { /* ignore */ }
+
+    if (sameOriginReferrer && window.history.length > 1) {
         window.history.back();
     } else {
         window.location.replace('/main');
     }
+}
 }
 </script>
 </body>

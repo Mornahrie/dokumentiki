@@ -604,22 +604,37 @@ public class DocumentController {
                     .body(Map.of("error", "Только автор или администратор может создать маршрут"));
         }
 
-        if (!"DRAFT".equals(doc.getStatus()) && !"REVISION".equals(doc.getStatus())) {
+        // ====== ПРОБЛЕМА 1: разрешаем создавать НОВЫЕ ветки маршрута ======
+        // Раньше блокировались любые статусы кроме DRAFT/REVISION.
+        // Теперь разрешаем IN_PROGRESS — чтобы можно было добавить новую ветку
+        // к документу, который уже в работе.
+        // Финальные статусы (COMPLETED, ARCHIVED) по-прежнему нельзя.
+        if (Set.of("COMPLETED", "ARCHIVED").contains(doc.getStatus())) {
             return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Маршрут можно создать только для черновика или документа на доработке"));
+                    .body(Map.of("error", "Нельзя создать маршрут для завершённого или архивного документа"));
         }
 
         boolean isPaperFlow = Boolean.TRUE.equals(body.get("isPaperFlow"));
 
+        // ====== ПРОБЛЕМА 1: НЕ отменяем предыдущие активные ветки ======
+        // Раньше активные маршруты переводились в CANCELLED, из-за чего «живой»
+        // оставалась только одна ветка. Теперь старая ветка продолжает работать,
+        // а новая добавляется параллельно (по stepNumber — последовательно).
         List<DocRoute> previousRoutes = docRouteRepository.findByDocumentDocumentIdOrderByStepNumberAsc(id);
         LocalDateTime now = LocalDateTime.now();
-        for (DocRoute r : previousRoutes) {
-            if (NON_TERMINAL_ROUTE_STATUSES.contains(r.getStatus())) {
-                r.setStatus("CANCELLED");
-                r.setCompletedAt(now);
-                docRouteRepository.save(r);
-            }
-        }
+
+        // Продолжаем нумерацию stepNumber с максимального существующего + 1
+        int maxStep = previousRoutes.stream()
+                .mapToInt(r -> r.getStepNumber() == null ? 0 : r.getStepNumber())
+                .max()
+                .orElse(0);
+        int step = maxStep + 1;
+
+        // Есть ли активные этапы в предыдущих ветках?
+        // Если да — первый этап новой ветки ставим WAITING (активируется после них).
+        // Если нет — PENDING (стартует сразу).
+        final boolean hasEarlierActive = previousRoutes.stream()
+                .anyMatch(r -> NON_TERMINAL_ROUTE_STATUSES.contains(r.getStatus()));
 
         Object stagesObj = body.get("stages");
         if (!(stagesObj instanceof List)) {
@@ -631,7 +646,8 @@ public class DocumentController {
             return ResponseEntity.badRequest().body(Map.of("error", "Маршрут не может быть пустым"));
         }
 
-        int step = 1;
+        // Флаг: назначен ли уже первый АКТИВНЫЙ (не COMPLETED) этап новой ветки.
+        boolean firstActiveSet = false;
 
         if (isPaperFlow) {
             String approveStageCode = (String) body.getOrDefault("paperApproveStageCode", "APPROVE");
@@ -686,6 +702,8 @@ public class DocumentController {
             signRoute.setCompletedAt(now);
             signRoute.setComment("Выполнено на бумаге");
             docRouteRepository.save(signRoute);
+
+            // Paper-flow этапы — COMPLETED, на firstActiveSet не влияют
         }
 
         List<Map<String, Object>> stages = new ArrayList<>();
@@ -761,16 +779,34 @@ public class DocumentController {
             route.setAssignedUser(assignee);
             route.setStepNumber(step);
             route.setCreatedAt(now);
-            route.setStatus(step == 1 ? "PENDING" : "WAITING");
             route.setDeadline(deadline);
-            if (step == 1) route.setStartedAt(now);
+
+            // === ПРОБЛЕМА 1: правильный статус для этапов НОВОЙ ветки ===
+            // Первый АКТИВНЫЙ этап новой ветки:
+            //   - если есть активные этапы из предыдущих веток → WAITING (ждёт)
+            //   - иначе → PENDING (стартует сразу)
+            // Все последующие этапы ветки — WAITING.
+            if (!firstActiveSet) {
+                if (hasEarlierActive) {
+                    route.setStatus("WAITING");
+                } else {
+                    route.setStatus("PENDING");
+                    route.setStartedAt(now);
+                }
+                firstActiveSet = true;
+            } else {
+                route.setStatus("WAITING");
+            }
 
             docRouteRepository.save(route);
             step++;
         }
 
+        // ====== ПРОБЛЕМА 1: сохраняем САМЫЙ ПОЗДНИЙ срок из всех веток ======
         if (previousDeadline != null) {
-            doc.setDeadline(previousDeadline);
+            if (doc.getDeadline() == null || previousDeadline.isAfter(doc.getDeadline())) {
+                doc.setDeadline(previousDeadline);
+            }
         }
 
         doc.setStatus("IN_PROGRESS");

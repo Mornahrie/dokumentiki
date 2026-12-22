@@ -159,26 +159,27 @@ public class NotificationController {
                 .collect(Collectors.toSet());
 
         List<DocRoute> routes = docRouteRepository.findByAssignedUserUserId(userId);
-        List<Notification> toSave = new ArrayList<>();
         for (DocRoute route : routes) {
             String status = route.getStatus();
             if (!"PENDING".equals(status) && !"IN_PROGRESS".equals(status)) continue;
             if (existingRouteIds.contains(route.getRouteId())) continue;
 
-            Notification n = new Notification();
-            n.setUser(route.getAssignedUser());
-            n.setRoute(route);
-            n.setType("TASK");
             String actionName = route.getAction() != null && route.getAction().getName() != null
                     ? route.getAction().getName() : "Задача";
             String docTitle = route.getDocument() != null && route.getDocument().getTitle() != null
                     ? route.getDocument().getTitle() : "документ";
-            n.setTitle("Новая задача: " + actionName);
-            n.setMessage("Документ: " + docTitle);
-            n.setIsRead(false);
-            n.setCreatedAt(route.getCreatedAt() != null ? route.getCreatedAt() : LocalDateTime.now());
-            toSave.add(n);
+            String title = "Новая задача: " + actionName;
+            String message = "Документ: " + docTitle;
+            LocalDateTime createdAt = route.getCreatedAt() != null
+                    ? route.getCreatedAt() : LocalDateTime.now();
+
+            notificationRepository.insertTaskNotificationIfAbsent(
+                    userId,
+                    route.getRouteId(),
+                    title,
+                    message,
+                    createdAt
+            );
         }
-        if (!toSave.isEmpty()) notificationRepository.saveAll(toSave);
     }
 }
