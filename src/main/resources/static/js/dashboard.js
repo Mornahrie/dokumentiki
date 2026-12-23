@@ -69,7 +69,6 @@ function applyDashboardOrder() {
     });
 
     savedOrder.forEach(function (key) {
-        // Игнорируем таблицу сотрудников, она всегда должна быть внизу
         if (key === 'employees') return;
         if (elements[key]) {
             container.appendChild(elements[key]);
@@ -120,9 +119,9 @@ function renderDashboardToggles() {
     var vis = loadDashboardVisibility();
     container.innerHTML = DASHBOARD_WIDGETS.map(function (w) {
         var checked = vis[w.key] ? 'checked' : '';
-        return '<label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; padding: 12px 16px; background: var(--bg-pink-light); border: 1px solid var(--border-pink); border-radius: 10px; transition: background 0.15s;">' +
-            '<span style="font-size: 14px; font-weight: 500; color: var(--text-dark);">' + w.label + '</span>' +
-            '<input type="checkbox" ' + checked + ' style="width: 18px; height: 18px; accent-color: var(--magenta); cursor: pointer;" onchange="toggleDashboardWidget(\'' + w.key + '\', this.checked)">' +
+        return '<label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; padding: 12px 16px; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; transition: background 0.15s;">' +
+            '<span style="font-size: 14px; font-weight: 500; color: #374151;">' + w.label + '</span>' +
+            '<input type="checkbox" ' + checked + ' style="width: 18px; height: 18px; accent-color: #4e79a7; cursor: pointer;" onchange="toggleDashboardWidget(\'' + w.key + '\', this.checked)">' +
             '</label>';
     }).join('');
 }
@@ -143,7 +142,6 @@ async function showDashboard() {
     closeViewSidebar();
     closeFilterPopover();
 
-    // --- Перемещаем таблицу сотрудников вниз, отдельно от сетки виджетов ---
     var empContainer = document.getElementById('employeesTableContainer');
     var dashboardView = document.getElementById('dashboardView');
     var widgetsContainer = document.getElementById('dashboardWidgetsContainer');
@@ -155,7 +153,6 @@ async function showDashboard() {
         empContainer.style.width = '100%';
         empContainer.style.gridColumn = '1 / -1';
     }
-    // -----------------------------------------------------------------------
 
     applyDashboardOrder();
     applyDashboardVisibility();
@@ -205,7 +202,7 @@ async function showDashboard() {
                     '<td><strong>' + s.name + '</strong></td>' +
                     '<td>' + s.total + '</td>' +
                     '<td>' + s.onTime + '</td>' +
-                    '<td style="color:#b00020;">' + s.overdue + '</td>' +
+                    '<td style="color:#e15759;">' + s.overdue + '</td>' +
                     '<td><strong>' + s.efficiency + '%</strong></td>' +
                     '</tr>';
             }).join('');
@@ -233,7 +230,7 @@ function renderCharts(onTimePercent, overduePercent, monthlyStats) {
             labels: ['Выполнено в срок', 'Просрочено'],
             datasets: [{
                 data: [onTimePercent, overduePercent],
-                backgroundColor: ['#d91169', '#fbcfe8'],
+                backgroundColor: ['#59a14f', '#e15759'],
                 borderWidth: 0,
                 cutout: '75%'
             }]
@@ -247,14 +244,14 @@ function renderCharts(onTimePercent, overduePercent, monthlyStats) {
         data: {
             labels: hasStats ? monthlyStats.map(function (m) { return m.month; }) : ['Нет данных'],
             datasets: [
-                { label: 'Поступило', data: hasStats ? monthlyStats.map(function (m) { return m.received; }) : [0], backgroundColor: '#d91169', borderRadius: 4, barPercentage: 0.6 },
-                { label: 'Выполнено', data: hasStats ? monthlyStats.map(function (m) { return m.completed; }) : [0], backgroundColor: '#fbcfe8', borderRadius: 4, barPercentage: 0.6 }
+                { label: 'Поступило', data: hasStats ? monthlyStats.map(function (m) { return m.received; }) : [0], backgroundColor: '#4e79a7', borderRadius: 4, barPercentage: 0.6 },
+                { label: 'Выполнено', data: hasStats ? monthlyStats.map(function (m) { return m.completed; }) : [0], backgroundColor: '#59a14f', borderRadius: 4, barPercentage: 0.6 }
             ]
         },
         options: {
             responsive: true, maintainAspectRatio: false,
             plugins: { legend: { position: 'bottom' } },
-            scales: { y: { beginAtZero: true, grid: { color: '#fbcfe8' } }, x: { grid: { display: false } } }
+            scales: { y: { beginAtZero: true, grid: { color: '#e5e7eb' } }, x: { grid: { display: false } } }
         }
     });
 }
@@ -268,6 +265,8 @@ function renderBottleneckChart(data) {
     var labels = hasData ? data.map(function (d) { return d.stage; }) : ['Нет данных'];
     var values = hasData ? data.map(function (d) { return d.avgHours; }) : [0];
     var counts = hasData ? data.map(function (d) { return d.count; }) : [0];
+    var maxVal = hasData ? Math.max.apply(null, values) : 1;
+    var shades = ['#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c'];
 
     bottleneckChartInstance = new Chart(el.getContext('2d'), {
         type: 'bar',
@@ -277,10 +276,9 @@ function renderBottleneckChart(data) {
                 label: 'Среднее время (часы)',
                 data: values,
                 backgroundColor: hasData ? values.map(function (v) {
-                    var max = Math.max.apply(null, values);
-                    var ratio = max > 0 ? v / max : 0;
-                    var r = 217, g = Math.round(17 + 200 * (1 - ratio)), b = Math.round(105 + 100 * (1 - ratio));
-                    return 'rgba(' + r + ',' + g + ',' + b + ',0.85)';
+                    var ratio = maxVal > 0 ? v / maxVal : 0;
+                    var idx = Math.min(4, Math.floor(ratio * 5));
+                    return shades[idx];
                 }) : ['rgba(200, 200, 200, 0.3)'],
                 borderRadius: 6,
                 barPercentage: 0.7
@@ -302,7 +300,7 @@ function renderBottleneckChart(data) {
                 }
             },
             scales: {
-                x: { beginAtZero: true, title: { display: true, text: 'Часы' }, grid: { color: '#fbcfe8' } },
+                x: { beginAtZero: true, title: { display: true, text: 'Часы' }, grid: { color: '#e5e7eb' } },
                 y: { grid: { display: false } }
             }
         }
@@ -325,9 +323,9 @@ function renderDeptLoadChart(data) {
         data: {
             labels: labels,
             datasets: [
-                { label: 'В процессе', data: inProg, backgroundColor: hasData ? '#d91169' : 'rgba(200, 200, 200, 0.3)', borderRadius: 4 },
-                { label: 'Выполнено', data: compl, backgroundColor: hasData ? '#86efac' : 'rgba(200, 200, 200, 0.3)', borderRadius: 4 },
-                { label: 'Просрочено', data: over, backgroundColor: hasData ? '#b00020' : 'rgba(200, 200, 200, 0.3)', borderRadius: 4 }
+                { label: 'В процессе', data: inProg, backgroundColor: hasData ? '#4e79a7' : 'rgba(200, 200, 200, 0.3)', borderRadius: 4 },
+                { label: 'Выполнено', data: compl, backgroundColor: hasData ? '#59a14f' : 'rgba(200, 200, 200, 0.3)', borderRadius: 4 },
+                { label: 'Просрочено', data: over, backgroundColor: hasData ? '#e15759' : 'rgba(200, 200, 200, 0.3)', borderRadius: 4 }
             ]
         },
         options: {
@@ -336,7 +334,7 @@ function renderDeptLoadChart(data) {
             plugins: { legend: { position: 'bottom' } },
             scales: {
                 x: { stacked: true, grid: { display: false } },
-                y: { stacked: true, beginAtZero: true, grid: { color: '#fbcfe8' } }
+                y: { stacked: true, beginAtZero: true, grid: { color: '#e5e7eb' } }
             }
         }
     });
@@ -346,9 +344,9 @@ function highlightDynamicsPeriod() {
     document.querySelectorAll('.dyn-period-btn').forEach(function (btn) {
         var p = btn.getAttribute('data-period');
         if (p === currentDynamicsPeriod) {
-            btn.style.background = 'var(--magenta)';
+            btn.style.background = '#4e79a7';
             btn.style.color = '#ffffff';
-            btn.style.borderColor = 'var(--magenta)';
+            btn.style.borderColor = '#4e79a7';
         } else {
             btn.style.background = '';
             btn.style.color = '';
@@ -390,22 +388,22 @@ function renderDynamicsChart(data) {
                 {
                     label: 'Поступило',
                     data: received,
-                    borderColor: '#d91169',
-                    backgroundColor: 'rgba(217, 17, 105, 0.15)',
+                    borderColor: '#4e79a7',
+                    backgroundColor: 'rgba(78, 121, 167, 0.15)',
                     fill: true,
                     tension: 0.35,
                     pointRadius: 4,
-                    pointBackgroundColor: '#d91169'
+                    pointBackgroundColor: '#4e79a7'
                 },
                 {
                     label: 'Завершено',
                     data: completed,
-                    borderColor: '#166534',
-                    backgroundColor: 'rgba(134, 239, 172, 0.25)',
+                    borderColor: '#59a14f',
+                    backgroundColor: 'rgba(89, 161, 79, 0.15)',
                     fill: true,
                     tension: 0.35,
                     pointRadius: 4,
-                    pointBackgroundColor: '#166534'
+                    pointBackgroundColor: '#59a14f'
                 }
             ]
         },
@@ -414,7 +412,7 @@ function renderDynamicsChart(data) {
             maintainAspectRatio: false,
             plugins: { legend: { position: 'bottom' } },
             scales: {
-                y: { beginAtZero: true, grid: { color: '#fbcfe8' } },
+                y: { beginAtZero: true, grid: { color: '#e5e7eb' } },
                 x: { grid: { display: false } }
             }
         }
@@ -434,7 +432,7 @@ function renderDocTypesChart(data) {
         data.forEach(function (d) {
             if (categories.indexOf(d.category) === -1) categories.push(d.category);
         });
-        var palette = ['#d91169', '#f472b6', '#a21caf', '#7c3aed', '#2563eb', '#0891b2', '#059669', '#65a30d', '#ca8a04', '#ea580c', '#dc2626', '#475569'];
+        var palette = ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'];
         var colorByCategory = {};
         categories.forEach(function (c, i) { colorByCategory[c] = palette[i % palette.length]; });
 
@@ -476,7 +474,7 @@ function renderDocTypesChart(data) {
                 }
             },
             scales: {
-                x: { beginAtZero: true, grid: { color: '#fbcfe8' } },
+                x: { beginAtZero: true, grid: { color: '#e5e7eb' } },
                 y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 11 } } }
             }
         }
@@ -493,7 +491,7 @@ function renderFunnelChart(data) {
     var values = hasData ? data.map(function (d) { return d.count; }) : [0];
     var maxVal = Math.max.apply(null, values.concat([1]));
 
-    var gradColors = ['#d91169', '#c81c74', '#b02a7a', '#8f3480', '#6d3d85'];
+    var gradColors = ['#08519c', '#3182bd', '#6baed6', '#9ecae1', '#c6dbef'];
 
     funnelChartInstance = new Chart(el.getContext('2d'), {
         type: 'bar',
@@ -525,7 +523,7 @@ function renderFunnelChart(data) {
                 }
             },
             scales: {
-                x: { beginAtZero: true, grid: { color: '#fbcfe8' } },
+                x: { beginAtZero: true, grid: { color: '#e5e7eb' } },
                 y: { grid: { display: false } }
             }
         }

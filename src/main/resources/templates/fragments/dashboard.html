@@ -44,11 +44,11 @@
         }
         .sortable-ghost {
             opacity: 0.4;
-            border: 2px dashed var(--magenta) !important;
+            border: 2px dashed #9ca3af !important;
         }
         .widget-handle {
             display: inline-block;
-            color: var(--border-pink);
+            color: #9ca3af;
             margin-right: 8px;
             font-size: 18px;
             line-height: 1;
@@ -58,7 +58,7 @@
         .dashboard-widget.chart-container {
             padding: 16px 20px;
             background: #fff;
-            border: 1px solid var(--border-pink);
+            border: 1px solid #e5e7eb;
             border-radius: 16px;
             margin: 0;
             display: flex;
@@ -90,7 +90,6 @@
 
     <div id="dashboardWidgetsContainer">
 
-        <!-- СТАТИСТИКА -->
         <div class="dashboard-grid dashboard-widget full-width" data-widget="stats" style="grid-column: 1 / -1;">
             <div class="stat-card" style="padding: 16px 20px;">
                 <h4 style="font-size: 14px;">Активные документы</h4>
@@ -99,17 +98,16 @@
             </div>
             <div class="stat-card" style="padding: 16px 20px;">
                 <h4 style="font-size: 14px;">Выполнено в срок</h4>
-                <div class="value" id="statOnTimePercent" style="color: var(--magenta); font-size: 28px; margin: 4px 0;">0%</div>
+                <div class="value" id="statOnTimePercent" style="color: #59a14f; font-size: 28px; margin: 4px 0;">0%</div>
                 <div class="sub" style="font-size: 12px;"><span id="statOnTimeCount">0</span> документов</div>
             </div>
             <div class="stat-card" style="padding: 16px 20px;">
                 <h4 style="font-size: 14px;">Просрочено</h4>
-                <div class="value" id="statOverduePercent" style="color: #b00020; font-size: 28px; margin: 4px 0;">0%</div>
+                <div class="value" id="statOverduePercent" style="color: #e15759; font-size: 28px; margin: 4px 0;">0%</div>
                 <div class="sub" style="font-size: 12px;"><span id="statOverdueCount">0</span> документов</div>
             </div>
         </div>
 
-        <!-- ГЛАВНЫЕ ДИАГРАММЫ -->
         <div class="dashboard-widget full-width" data-widget="mainCharts" id="mainChartsBlock">
             <div class="chart-container">
                 <h3 style="font-size: 15px; margin-bottom: 8px;"><span class="widget-handle">⠿</span>Соотношение выполненных и просроченных задач</h3>
@@ -121,7 +119,6 @@
             </div>
         </div>
 
-        <!-- ОСТАЛЬНЫЕ ДИАГРАММЫ -->
         <div class="chart-container dashboard-widget" data-widget="bottlenecks">
             <h3><span class="widget-handle">⠿</span>Узкие места — среднее время на этапах (часы)</h3>
             <div class="chart-wrapper" style="height: 260px;"><canvas id="bottleneckChart"></canvas></div>
@@ -168,7 +165,6 @@
 
     </div>
 
-    <!-- МОДАЛЬНОЕ ОКНО НАСТРОЕК -->
     <div class="custom-modal" id="dashboardSettingsModal">
         <div class="custom-modal-content" style="max-width: 640px;">
             <button class="custom-modal-close" onclick="closeDashboardSettings()">×</button>

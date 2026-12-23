@@ -45,8 +45,6 @@ tbody tr:hover td.actions-cell { cursor: default; }
 /* =====================================================================
  * РЕСАЙЗ + ПЕРЕТАСКИВАНИЕ СТОЛБЦОВ
  * ===================================================================== */
-
-/* Курсор grab для всей шапки — весь th перетаскиваемый */
 th {
     cursor: grab;
 }
@@ -54,13 +52,11 @@ th:active {
     cursor: grabbing;
 }
 
-/* Внутри th-title тоже grab, чтобы курсор не «прыгал» на pointer */
 .th-title,
 .th-title * {
     cursor: inherit;
 }
 
-/* Ручка ресайза справа */
 .resizer {
     position: absolute;
     right: 0;
@@ -69,7 +65,7 @@ th:active {
     width: 6px;
     cursor: col-resize;
     background: transparent;
-    z-index: 15;                     /* выше th-content */
+    z-index: 15;
     border-right: 2px solid transparent;
     transition: border-color 0.15s, box-shadow 0.15s;
     touch-action: none;
@@ -81,7 +77,6 @@ th:hover .resizer { border-right-color: var(--border-pink); }
     box-shadow: 1px 0 6px rgba(217, 17, 105, 0.35);
 }
 
-/* Блокировка выделения и правильный курсор во время ресайза */
 body.col-resizing {
     cursor: col-resize !important;
     user-select: none !important;
@@ -91,7 +86,6 @@ body.col-resizing * {
     user-select: none !important;
 }
 
-/* Блокировка выделения и grabbing-курсор во время перетаскивания */
 body.col-dragging {
     cursor: grabbing !important;
     user-select: none !important;
@@ -101,14 +95,12 @@ body.col-dragging * {
     user-select: none !important;
 }
 
-/* Визуальное состояние перетаскиваемой колонки */
 th.dragging {
     opacity: 0.45;
     background: var(--bg-pink-medium) !important;
     box-shadow: inset 0 0 0 2px var(--magenta);
 }
 
-/* Вертикальная линия-индикатор точки вставки (position: fixed в body) */
 .drag-indicator {
     position: fixed;
     width: 3px;
@@ -280,7 +272,6 @@ th.dragging {
     box-shadow: 0 0 0 3px rgba(217, 17, 105, 0.1);
 }
 
-/* Поле с datalist — добавляем «стрелочку» справа */
 .filter-popover-body input[list] {
     background-image:
         linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
@@ -682,25 +673,25 @@ th.dragging {
     margin-bottom: 24px;
 }
 .stat-card {
-    background: var(--bg-milk);
+    background: #ffffff;
     border-radius: 16px;
     padding: 24px;
-    box-shadow: 0 4px 15px rgba(217, 17, 105, 0.05);
-    border: 1px solid var(--border-pink);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+    border: 1px solid #e5e7eb;
 }
 .stat-card h4 {
     margin: 0 0 12px 0;
-    color: var(--text-muted);
+    color: #6b7280;
     font-size: 14px;
     font-weight: 500;
 }
 .stat-card .value {
     font-size: 32px;
     font-weight: 700;
-    color: var(--text-dark);
+    color: #1f2937;
     margin-bottom: 4px;
 }
-.stat-card .sub { font-size: 13px; color: var(--text-muted); }
+.stat-card .sub { font-size: 13px; color: #9ca3af; }
 
 .charts-row {
     display: grid;
@@ -709,16 +700,16 @@ th.dragging {
     margin-bottom: 24px;
 }
 .chart-container {
-    background: var(--bg-milk);
+    background: #ffffff;
     border-radius: 16px;
     padding: 24px;
-    box-shadow: 0 4px 15px rgba(217, 17, 105, 0.05);
-    border: 1px solid var(--border-pink);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+    border: 1px solid #e5e7eb;
 }
 .chart-container h3 {
     margin: 0 0 20px 0;
     font-size: 16px;
-    color: var(--text-dark);
+    color: #1f2937;
 }
 .chart-wrapper {
     position: relative;
@@ -728,8 +719,47 @@ th.dragging {
     justify-content: center;
 }
 .stats-table th {
+    background: #f3f4f6;
+    color: #6b7280;
+}
+
+#dashboardView {
     background: var(--bg-pink-light);
-    color: var(--text-muted);
+    padding: 20px;
+    border-radius: 20px;
+}
+#dashboardView .page-heading h1 { color: #1f2937; }
+#dashboardView .breadcrumb { color: #6b7280; }
+#dashboardView .breadcrumb span { color: #1f2937; }
+#dashboardView .muted { color: #6b7280; }
+#dashboardView .button {
+    background: #f3f4f6;
+    color: #374151;
+    border-color: #d1d5db;
+}
+#dashboardView .button:hover,
+#dashboardView .button:active {
+    background: #4e79a7 !important;
+    color: #ffffff !important;
+    border-color: #4e79a7 !important;
+}
+#dashboardView .custom-modal-content {
+    border-color: #e5e7eb;
+    background: #ffffff;
+}
+#dashboardView .custom-modal h2 { color: #1f2937; }
+#dashboardView .custom-modal-close { color: #6b7280; }
+
+#employeesTable th,
+#employeesTable td {
+    border-bottom-color: #e5e7eb;
+}
+#employeesTable th:not(:last-child),
+#employeesTable td:not(:last-child) {
+    border-right-color: #e5e7eb;
+}
+#employeesTable tbody tr:hover td {
+    background: #f9fafb;
 }
 
 /* =====================================================================
