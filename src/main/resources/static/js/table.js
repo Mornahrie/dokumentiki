@@ -33,6 +33,90 @@ function saveTableSettings() {
 
 loadTableSettings();
 
+(function ensureTableFilterStyles() {
+    if (document.getElementById('tableFilterFixStyle')) return;
+    var style = document.createElement('style');
+    style.id = 'tableFilterFixStyle';
+    style.textContent = `
+        #tableContainer th { position: relative; }
+        #tableContainer th .th-title {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 4px !important;
+            max-width: calc(100% - 30px) !important;
+            vertical-align: middle !important;
+            overflow: hidden !important;
+        }
+        #tableContainer th .th-title > .th-title-text {
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
+        }
+        #tableContainer th .sort-icon {
+            font-size: 11px !important;
+            color: #d91169 !important;
+            flex-shrink: 0 !important;
+            line-height: 1 !important;
+        }
+        #tableContainer th .filter-icon {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 22px !important;
+            height: 22px !important;
+            min-width: 22px !important;
+            max-width: 22px !important;
+            padding: 0 !important;
+            margin: 0 8px 0 2px !important;
+            border: 1px solid transparent !important;
+            border-radius: 6px !important;
+            background: transparent !important;
+            color: #6b7280 !important;
+            cursor: pointer !important;
+            opacity: 0.75 !important;
+            flex-shrink: 0 !important;
+            position: relative !important;
+            z-index: 10 !important;
+            pointer-events: auto !important;
+            vertical-align: middle !important;
+            text-overflow: clip !important;
+            overflow: visible !important;
+            box-sizing: border-box !important;
+        }
+        #tableContainer th .filter-icon svg {
+            display: block !important;
+            width: 13px !important;
+            height: 13px !important;
+            pointer-events: none !important;
+        }
+        #tableContainer th .filter-icon:hover,
+        #tableContainer th .filter-icon:focus {
+            opacity: 1 !important;
+            color: #d91169 !important;
+            background: rgba(217,17,105,0.10) !important;
+            border-color: rgba(217,17,105,0.25) !important;
+            outline: none !important;
+        }
+        #tableContainer th .filter-icon.is-active {
+            opacity: 1 !important;
+            color: #d91169 !important;
+            border-color: rgba(217,17,105,0.45) !important;
+            background: rgba(217,17,105,0.12) !important;
+        }
+        #tableContainer th .resizer { z-index: 5 !important; }
+    `;
+    document.head.appendChild(style);
+})();
+
+function handleSortClick(event, key) {
+    if (event && event.target && event.target.closest) {
+        if (event.target.closest('.filter-icon, .resizer')) {
+            event.stopPropagation();
+            return;
+        }
+    }
+    handleSort(key);
+}
 /* =========================================================
  * ГЛОБАЛЬНЫЙ ПОИСК
  * ========================================================= */
@@ -129,14 +213,13 @@ function renderTable(containerId, data, cols, withCheckbox, actionsRenderer) {
         return columnVisibility[c.key] !== false;
     });
 
-    // Считаем количество колонок для colspan пустой строки
     var colCount = visibleCols.length
         + (withCheckbox ? 1 : 0)
         + (actionsRenderer ? 1 : 0);
 
     var html = '<table class="data-table">';
 
-    // ----- THEAD: рисуется ВСЕГДА -----
+    // ----- THEAD -----
     html += '<thead><tr>';
 
     if (withCheckbox) {
@@ -148,15 +231,47 @@ function renderTable(containerId, data, cols, withCheckbox, actionsRenderer) {
     visibleCols.forEach(function (c) {
         var sortIndicator = '';
         if (sortConfig && sortConfig.key === c.key) {
-            sortIndicator = sortConfig.direction === 'asc' ? ' ▲' : ' ▼';
+            sortIndicator = sortConfig.direction === 'asc' ? '▲' : '▼';
         }
         var sortable = c.sortable !== false && c.noSort !== true;
+        var filterable = c.filterable !== false && c.noFilter !== true;
         var thClass = sortable ? 'sortable' : '';
         var onclick = sortable
-            ? ' onclick="toggleSort(\'' + escapeHtml(c.key) + '\')"'
+            ? ' onclick="handleSortClick(event, \'' + escapeHtml(c.key) + '\')"'
             : '';
+
+        var safeLabelAttr = escapeHtml(c.label || c.key);
+
+        var thInner = '<span class="th-title">' +
+            '<span class="th-title-text">' + escapeHtml(c.label || c.key) + '</span>' +
+            (sortIndicator
+                ? '<span class="sort-icon">' + sortIndicator + '</span>'
+                : '') +
+            '</span>';
+
+        if (filterable) {
+            var isFilterActive = activeFilters && activeFilters[c.key] != null && activeFilters[c.key] !== '';
+            var filterTitle = isFilterActive
+                ? 'Фильтр: ' + activeFilters[c.key]
+                : 'Фильтр';
+            thInner +=
+                '<button type="button" class="filter-icon' + (isFilterActive ? ' is-active' : '') + '"' +
+                ' data-label="' + safeLabelAttr + '"' +
+                ' title="' + escapeHtml(filterTitle) + '"' +
+                ' aria-label="Фильтр по колонке ' + safeLabelAttr + '"' +
+                ' onmousedown="event.stopPropagation();"' +
+                ' onpointerdown="event.stopPropagation();"' +
+                ' onclick="event.stopPropagation(); openFilterPopover(event, \'' +
+                    escapeHtml(c.key) + '\', this.getAttribute(\'data-label\'));">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+                    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                    '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>' +
+                    '</svg>' +
+                '</button>';
+        }
+
         html += '<th class="' + thClass + '" data-key="' + escapeHtml(c.key) + '"' + onclick + '>' +
-                escapeHtml(c.label || c.key) + sortIndicator +
+                thInner +
                 '</th>';
     });
 
@@ -170,7 +285,6 @@ function renderTable(containerId, data, cols, withCheckbox, actionsRenderer) {
     html += '<tbody>';
 
     if (rows.length === 0) {
-        // Пустое состояние: строка на всю ширину таблицы
         html += '<tr class="empty-row"><td colspan="' + colCount + '" ' +
                 'style="text-align:center; padding:32px; color:#888; font-style:italic;">' +
                 'Нет данных' +
