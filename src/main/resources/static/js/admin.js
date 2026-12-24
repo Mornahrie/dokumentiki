@@ -430,8 +430,27 @@ function renderUsersTable(data) {
     var cols = [
         { key: 'fullName', label: 'ФИО', fmt: function (_, r) { return r.lastName + ' ' + r.firstName + ' ' + (r.middleName || ''); } },
         { key: 'tabNumber', label: 'Табельный' },
-        { key: 'baseRole.name', label: 'Роль' },
-        { key: 'position.name', label: 'Должность' }
+        {
+            key: 'roleName',
+            label: 'Роль',
+            fmt: function (v, r) {
+                if (v != null && v !== '') return v;
+                if (r && r.baseRole && r.baseRole.name) return r.baseRole.name;
+                if (r && r.role) return r.role;
+                if (r && r.roleCode) return r.roleCode;
+                return '—';
+            }
+        },
+        {
+            key: 'positionName',
+            label: 'Должность',
+            fmt: function (v, r) {
+                if (v != null && v !== '') return v;
+                if (r && r.position && r.position.name) return r.position.name;
+                if (r && r.positionCode) return r.positionCode;
+                return '—';
+            }
+        }
     ];
     cols.forEach(function (c) { if (columnVisibility[c.key] === undefined) columnVisibility[c.key] = true; });
     var actions = function (row) { return '<button class="action-link" onclick="openUserPermissions(' + row.userId + ')">Полномочия →</button>'; };

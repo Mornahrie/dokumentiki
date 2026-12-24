@@ -147,8 +147,76 @@ public class AdminController {
     }
 
     @GetMapping("/users")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> getAllUsers() {
-        return ResponseEntity.ok(userRepository.findAllByOrderByLastNameAscFirstNameAsc());
+        List<Map<String, Object>> result = userRepository.findAllByOrderByLastNameAscFirstNameAsc().stream().map(u -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("userId", u.getUserId());
+            m.put("tabNumber", u.getTabNumber());
+            m.put("firstName", u.getFirstName());
+            m.put("lastName", u.getLastName());
+            m.put("middleName", u.getMiddleName());
+            m.put("isActive", u.getIsActive());
+            m.put("isTemporaryPassword", u.getIsTemporaryPassword());
+            m.put("createdAt", u.getCreatedAt());
+
+            if (u.getDepartment() != null) {
+                Map<String, Object> dept = new LinkedHashMap<>();
+                dept.put("departmentId", u.getDepartment().getDepartmentId());
+                dept.put("code", u.getDepartment().getCode());
+                dept.put("name", u.getDepartment().getName());
+                dept.put("isActive", u.getDepartment().getIsActive());
+                m.put("department", dept);
+            } else {
+                m.put("department", null);
+            }
+
+            if (u.getSector() != null) {
+                Map<String, Object> sec = new LinkedHashMap<>();
+                sec.put("sectorId", u.getSector().getSectorId());
+                sec.put("code", u.getSector().getCode());
+                sec.put("name", u.getSector().getName());
+                sec.put("isActive", u.getSector().getIsActive());
+                m.put("sector", sec);
+            } else {
+                m.put("sector", null);
+            }
+
+            if (u.getPosition() != null) {
+                Map<String, Object> pos = new LinkedHashMap<>();
+                pos.put("positionId", u.getPosition().getPositionId());
+                pos.put("code", u.getPosition().getCode());
+                pos.put("name", u.getPosition().getName());
+                m.put("position", pos);
+                m.put("positionId", u.getPosition().getPositionId());
+                m.put("positionCode", u.getPosition().getCode());
+                m.put("positionName", u.getPosition().getName());
+            } else {
+                m.put("position", null);
+                m.put("positionId", null);
+                m.put("positionCode", null);
+                m.put("positionName", null);
+            }
+
+            if (u.getBaseRole() != null) {
+                Map<String, Object> role = new LinkedHashMap<>();
+                role.put("baseRoleId", u.getBaseRole().getBaseRoleId());
+                role.put("code", u.getBaseRole().getCode());
+                role.put("name", u.getBaseRole().getName());
+                m.put("baseRole", role);
+                m.put("roleCode", u.getBaseRole().getCode());
+                m.put("roleName", u.getBaseRole().getName());
+                m.put("role", u.getBaseRole().getName());
+            } else {
+                m.put("baseRole", null);
+                m.put("roleCode", null);
+                m.put("roleName", null);
+                m.put("role", null);
+            }
+
+            return m;
+        }).toList();
+        return ResponseEntity.ok(result);
     }
 
     @PostMapping("/users")
