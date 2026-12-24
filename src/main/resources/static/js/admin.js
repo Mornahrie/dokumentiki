@@ -10,6 +10,8 @@ function renderRefTypeSelector() {
 
 async function onRefTypeChange() {
     currentRefType = document.getElementById('refTypeSelect').value;
+    try { localStorage.setItem('currentRefType', currentRefType); } catch (e) {}
+
     document.getElementById('tableSearch').value = '';
     activeFilters = {};
     sortConfig = { key: null, direction: 'asc' };
@@ -346,7 +348,6 @@ async function onNomCategoryChange() {
 
 // УДАЛЕНИЕ СПРАВОЧНИКА
 function confirmDeleteRef(id, type) {
-    // ✏️ Страховочная проверка на фронте: не даём даже открыть диалог для системной записи
     var idKeys = {
         'departments': 'departmentId', 'sectors': 'sectorId', 'nomenclatures': 'nomenclatureId',
         'doc-types': 'documentTypeId', 'doc-categories': 'categoryId', 'doc-actions': 'actionId',
@@ -387,6 +388,10 @@ function confirmDeleteRef(id, type) {
 async function loadPermissionManagement() {
     currentPermissionUserId = null;
     currentPositionId = null;
+    // Сбрасываем контекст, чтобы не тянуть старое
+    window._permContextUser = null;
+    window._permContextPosition = null;
+
     document.getElementById('tableSearch').style.display = 'block';
     document.getElementById('tableContainer').innerHTML = '<div style="padding:32px;text-align:center;">Загрузка...</div>';
 
@@ -408,8 +413,12 @@ async function loadPermissionManagement() {
 
 async function onPermModeChange() {
     currentPermissionMode = document.getElementById('permModeSelect').value;
+    try { localStorage.setItem('currentPermissionMode', currentPermissionMode); } catch (e) {}
+
     currentPermissionUserId = null;
     currentPositionId = null;
+    window._permContextUser = null;
+    window._permContextPosition = null;
     document.getElementById('tableSearch').value = '';
     activeFilters = {};
     sortConfig = { key: null, direction: 'asc' };
@@ -442,6 +451,21 @@ function renderPositionsTable(data) {
 }
 
 async function openUserPermissions(userId) {
+    if (!userId) {
+        showAlert('Ошибка', 'Не удалось определить пользователя');
+        return;
+    }
+
+    // 🔧 ИСПРАВЛЕНИЕ (проблема 2):
+    // Сохраняем контекст пользователя ДО того, как currentData будет перезаписан списком полномочий.
+    // Если пользователь уже был открыт (window._permContextUser совпадает по userId) — берём его,
+    // иначе ищем в текущем списке пользователей (первое открытие из таблицы).
+    var user = (window._permContextUser && window._permContextUser.userId === userId)
+        ? window._permContextUser
+        : (Array.isArray(currentData)
+            ? currentData.find(function (u) { return u.userId === userId; })
+            : null);
+
     currentPermissionUserId = userId;
     currentPositionId = null;
     document.getElementById('tableSearch').style.display = 'none';
@@ -453,7 +477,7 @@ async function openUserPermissions(userId) {
             fetch('/api/admin/users/' + userId + '/permissions', { headers: { 'Authorization': 'Bearer ' + token } })
         ]);
         var userPerms = await results[0].json();
-        var user = currentData.find(function (u) { return u.userId === userId; });
+        // Сохраняем актуальный контекст пользователя (не затираем undefined'ом!)
         window._permContextUser = user;
         window._permContextPosition = null;
 
@@ -501,6 +525,18 @@ function renderUserPermissions(user, perms) {
 }
 
 async function openPositionPermissions(positionId) {
+    if (!positionId) {
+        showAlert('Ошибка', 'Не удалось определить должность');
+        return;
+    }
+
+    // 🔧 ИСПРАВЛЕНИЕ (проблема 2, аналогично для должностей)
+    var position = (window._permContextPosition && window._permContextPosition.positionId === positionId)
+        ? window._permContextPosition
+        : (Array.isArray(currentData)
+            ? currentData.find(function (p) { return p.positionId === positionId; })
+            : null);
+
     currentPositionId = positionId;
     currentPermissionUserId = null;
     document.getElementById('tableSearch').style.display = 'none';
@@ -514,7 +550,6 @@ async function openPositionPermissions(positionId) {
             })
         ]);
         var posPerms = await results[0].json();
-        var position = currentData.find(function (p) { return p.positionId === positionId; });
         window._permContextPosition = position;
         window._permContextUser = null;
 
@@ -572,6 +607,12 @@ function prependPermBanner(innerHtml) {
 }
 
 async function openGrantPermissionModal(userId) {
+    // 🔧 Защита: если по какой-то причине userId пустой — не отправляем запрос на битый URL
+    if (!userId) {
+        showAlert('Ошибка', 'Не удалось определить пользователя. Обновите страницу (F5) и попробуйте снова.');
+        return;
+    }
+
     try {
         var results = await Promise.all([
             fetch('/api/admin/permissions',    { headers: { 'Authorization': 'Bearer ' + token } }),
@@ -627,6 +668,12 @@ async function openGrantPermissionModal(userId) {
 }
 
 async function openGrantPositionPermissionModal(positionId) {
+    // 🔧 Защита (аналогично)
+    if (!positionId) {
+        showAlert('Ошибка', 'Не удалось определить должность. Обновите страницу (F5) и попробуйте снова.');
+        return;
+    }
+
     try {
         var results = await Promise.all([
             fetch('/api/admin/permissions',    { headers: { 'Authorization': 'Bearer ' + token } }),

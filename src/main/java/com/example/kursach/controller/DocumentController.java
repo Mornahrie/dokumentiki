@@ -604,11 +604,6 @@ public class DocumentController {
                     .body(Map.of("error", "Только автор или администратор может создать маршрут"));
         }
 
-        // ====== ПРОБЛЕМА 1: разрешаем создавать НОВЫЕ ветки маршрута ======
-        // Раньше блокировались любые статусы кроме DRAFT/REVISION.
-        // Теперь разрешаем IN_PROGRESS — чтобы можно было добавить новую ветку
-        // к документу, который уже в работе.
-        // Финальные статусы (COMPLETED, ARCHIVED) по-прежнему нельзя.
         if (Set.of("COMPLETED", "ARCHIVED").contains(doc.getStatus())) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Нельзя создать маршрут для завершённого или архивного документа"));
@@ -616,23 +611,15 @@ public class DocumentController {
 
         boolean isPaperFlow = Boolean.TRUE.equals(body.get("isPaperFlow"));
 
-        // ====== ПРОБЛЕМА 1: НЕ отменяем предыдущие активные ветки ======
-        // Раньше активные маршруты переводились в CANCELLED, из-за чего «живой»
-        // оставалась только одна ветка. Теперь старая ветка продолжает работать,
-        // а новая добавляется параллельно (по stepNumber — последовательно).
         List<DocRoute> previousRoutes = docRouteRepository.findByDocumentDocumentIdOrderByStepNumberAsc(id);
         LocalDateTime now = LocalDateTime.now();
 
-        // Продолжаем нумерацию stepNumber с максимального существующего + 1
         int maxStep = previousRoutes.stream()
                 .mapToInt(r -> r.getStepNumber() == null ? 0 : r.getStepNumber())
                 .max()
                 .orElse(0);
         int step = maxStep + 1;
 
-        // Есть ли активные этапы в предыдущих ветках?
-        // Если да — первый этап новой ветки ставим WAITING (активируется после них).
-        // Если нет — PENDING (стартует сразу).
         final boolean hasEarlierActive = previousRoutes.stream()
                 .anyMatch(r -> NON_TERMINAL_ROUTE_STATUSES.contains(r.getStatus()));
 
@@ -646,7 +633,6 @@ public class DocumentController {
             return ResponseEntity.badRequest().body(Map.of("error", "Маршрут не может быть пустым"));
         }
 
-        // Флаг: назначен ли уже первый АКТИВНЫЙ (не COMPLETED) этап новой ветки.
         boolean firstActiveSet = false;
 
         if (isPaperFlow) {
@@ -702,8 +688,6 @@ public class DocumentController {
             signRoute.setCompletedAt(now);
             signRoute.setComment("Выполнено на бумаге");
             docRouteRepository.save(signRoute);
-
-            // Paper-flow этапы — COMPLETED, на firstActiveSet не влияют
         }
 
         List<Map<String, Object>> stages = new ArrayList<>();
@@ -781,11 +765,7 @@ public class DocumentController {
             route.setCreatedAt(now);
             route.setDeadline(deadline);
 
-            // === ПРОБЛЕМА 1: правильный статус для этапов НОВОЙ ветки ===
-            // Первый АКТИВНЫЙ этап новой ветки:
-            //   - если есть активные этапы из предыдущих веток → WAITING (ждёт)
-            //   - иначе → PENDING (стартует сразу)
-            // Все последующие этапы ветки — WAITING.
+
             if (!firstActiveSet) {
                 if (hasEarlierActive) {
                     route.setStatus("WAITING");
@@ -802,7 +782,6 @@ public class DocumentController {
             step++;
         }
 
-        // ====== ПРОБЛЕМА 1: сохраняем САМЫЙ ПОЗДНИЙ срок из всех веток ======
         if (previousDeadline != null) {
             if (doc.getDeadline() == null || previousDeadline.isAfter(doc.getDeadline())) {
                 doc.setDeadline(previousDeadline);
@@ -1196,6 +1175,162 @@ public class DocumentController {
         }
         return ResponseEntity.ok(docRouteRepository.findByDocumentDocumentIdOrderByStepNumberAsc(id));
     }
+
+    @GetMapping({"/categories", "/form/categories"})
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> getCategoriesForForm(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader) {
+        extractUserId(authHeader);
+
+        List<Map<String, Object>> result = docCategoryRepository.findAll().stream()
+                .filter(c -> c.getIsActive() == null || Boolean.TRUE.equals(c.getIsActive()))
+                .sorted(Comparator.comparing((DocCategory c) ->
+                        c.getName() == null ? "" : c.getName()))
+                .map(c -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("categoryId", c.getCategoryId());
+                    m.put("code", c.getCode());
+                    m.put("name", c.getName());
+                    m.put("isActive", c.getIsActive());
+                    return m;
+                })
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * GET /api/documents/types?categoryId=X
+     * GET /api/documents/form/types?categoryId=X
+     * Возвращает типы документов (опционально отфильтрованные по категории).
+     */
+    @GetMapping({"/types", "/form/types"})
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> getTypesForForm(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @RequestParam(value = "categoryId", required = false) Long categoryId) {
+        extractUserId(authHeader);
+
+        List<Map<String, Object>> result = docTypeRepository.findAll().stream()
+                .filter(t -> t.getIsActive() == null || Boolean.TRUE.equals(t.getIsActive()))
+                .filter(t -> categoryId == null
+                        || (t.getCategory() != null
+                        && t.getCategory().getCategoryId().equals(categoryId)))
+                .sorted(Comparator.comparing((DocType t) ->
+                        t.getName() == null ? "" : t.getName()))
+                .map(t -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("documentTypeId", t.getDocumentTypeId());
+                    m.put("code", t.getCode());
+                    m.put("name", t.getName());
+                    m.put("categoryId", t.getCategory() != null
+                            ? t.getCategory().getCategoryId() : null);
+                    m.put("isActive", t.getIsActive());
+                    return m;
+                })
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * GET /api/documents/nomenclatures
+     * GET /api/documents/form/nomenclatures
+     * Возвращает номенклатуры дел подразделения текущего пользователя.
+     */
+    @GetMapping({"/nomenclatures", "/form/nomenclatures"})
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> getNomenclaturesForForm(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader) {
+        Long userId = extractUserId(authHeader);
+        User user = userRepository.findById(userId).orElseThrow();
+        Long deptId = user.getDepartment() != null
+                ? user.getDepartment().getDepartmentId() : null;
+
+        List<Map<String, Object>> result = nomenclatureCaseRepository.findAll().stream()
+                .filter(c -> c.getNomenclature() != null
+                        && c.getNomenclature().getDepartment() != null
+                        && (deptId == null
+                        || c.getNomenclature().getDepartment().getDepartmentId().equals(deptId)))
+                .sorted(Comparator.comparing((NomenclatureCase c) ->
+                        c.getCaseCode() == null ? "" : c.getCaseCode()))
+                .map(c -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("nomenclatureId", c.getNomenclature().getNomenclatureId());
+                    m.put("caseCode", c.getCaseCode());
+                    m.put("title", c.getTitle());
+                    return m;
+                })
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * GET /api/documents/form-data
+     * GET /api/documents/form
+     * Комбинированный эндпоинт: отдаёт сразу категории, типы и номенклатуры.
+     * Используется, если фронтенд запрашивает все справочники одним запросом.
+     */
+    @GetMapping({"/form-data", "/form"})
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> getFormData(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader) {
+        Long userId = extractUserId(authHeader);
+        User user = userRepository.findById(userId).orElseThrow();
+        Long deptId = user.getDepartment() != null
+                ? user.getDepartment().getDepartmentId() : null;
+
+        Map<String, Object> result = new LinkedHashMap<>();
+
+        result.put("categories", docCategoryRepository.findAll().stream()
+                .filter(c -> c.getIsActive() == null || Boolean.TRUE.equals(c.getIsActive()))
+                .sorted(Comparator.comparing((DocCategory c) ->
+                        c.getName() == null ? "" : c.getName()))
+                .map(c -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("categoryId", c.getCategoryId());
+                    m.put("code", c.getCode());
+                    m.put("name", c.getName());
+                    return m;
+                })
+                .collect(Collectors.toList()));
+
+        result.put("types", docTypeRepository.findAll().stream()
+                .filter(t -> t.getIsActive() == null || Boolean.TRUE.equals(t.getIsActive()))
+                .sorted(Comparator.comparing((DocType t) ->
+                        t.getName() == null ? "" : t.getName()))
+                .map(t -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("documentTypeId", t.getDocumentTypeId());
+                    m.put("code", t.getCode());
+                    m.put("name", t.getName());
+                    m.put("categoryId", t.getCategory() != null
+                            ? t.getCategory().getCategoryId() : null);
+                    return m;
+                })
+                .collect(Collectors.toList()));
+
+        result.put("nomenclatures", nomenclatureCaseRepository.findAll().stream()
+                .filter(c -> c.getNomenclature() != null
+                        && c.getNomenclature().getDepartment() != null
+                        && (deptId == null
+                        || c.getNomenclature().getDepartment().getDepartmentId().equals(deptId)))
+                .sorted(Comparator.comparing((NomenclatureCase c) ->
+                        c.getCaseCode() == null ? "" : c.getCaseCode()))
+                .map(c -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("nomenclatureId", c.getNomenclature().getNomenclatureId());
+                    m.put("caseCode", c.getCaseCode());
+                    m.put("title", c.getTitle());
+                    return m;
+                })
+                .collect(Collectors.toList()));
+
+        result.put("departmentId", deptId);
+        return ResponseEntity.ok(result);
+    }
+
 
     private Long extractUserId(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {

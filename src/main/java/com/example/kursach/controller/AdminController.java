@@ -146,9 +146,6 @@ public class AdminController {
         return "true".equals(s) || "1".equals(s) || "да".equals(s);
     }
 
-    /* ============================================================
-     * USERS
-     * ============================================================ */
     @GetMapping("/users")
     public ResponseEntity<?> getAllUsers() {
         return ResponseEntity.ok(userRepository.findAllByOrderByLastNameAscFirstNameAsc());
@@ -272,9 +269,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Пароль успешно сброшен"));
     }
 
-    /* ============================================================
-     * USER PERMISSIONS
-     * ============================================================ */
     @GetMapping("/users/{id}/permissions")
     @Transactional(readOnly = true)
     public ResponseEntity<?> getUserPermissions(@PathVariable Long id) {
@@ -322,6 +316,25 @@ public class AdminController {
                     .body(Map.of("error", "Тип не относится к выбранной категории"));
         }
 
+        if (user.getPosition() != null && user.getPosition().getPositionId() != null) {
+            boolean dupInPosition = posPermissionRepository
+                    .findByPositionPositionId(user.getPosition().getPositionId())
+                    .stream().anyMatch(p ->
+                            p.getPermission().getPermissionId().equals(perm.getPermissionId())
+                                    && Objects.equals(extractId(p.getDocumentType()), extractId(docType))
+                                    && Objects.equals(extractId(p.getCategory()), extractId(category))
+                                    && Objects.equals(extractId(p.getDepartment()), extractId(department))
+                                    && Objects.equals(extractId(p.getSector()), extractId(sector))
+                    );
+            if (dupInPosition) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "error",
+                        "Такое полномочие уже предоставлено должности пользователя. " +
+                                "Персональное полномочие не требуется — оно наследуется от должности."
+                ));
+            }
+        }
+
         boolean duplicate = userPermissionRepository.findByUserUserId(id).stream().anyMatch(p ->
                 p.getPermission().getPermissionId().equals(perm.getPermissionId())
                         && Objects.equals(extractId(p.getDocumentType()), extractId(docType))
@@ -353,6 +366,7 @@ public class AdminController {
         return ResponseEntity.ok(up);
     }
 
+
     @DeleteMapping("/users/{id}/permissions/{permId}")
     @Transactional
     public ResponseEntity<?> revokeUserPermission(@PathVariable Long id, @PathVariable Long permId) {
@@ -360,9 +374,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Полномочие отозвано"));
     }
 
-    /* ============================================================
-     * POSITION PERMISSIONS
-     * ============================================================ */
     @GetMapping("/positions/{id}/permissions")
     @Transactional(readOnly = true)
     public ResponseEntity<?> getPositionPermissions(@PathVariable Long id) {
@@ -440,9 +451,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Полномочие отозвано"));
     }
 
-    /* ============================================================
-     * СПРАВОЧНИКИ — GET (с флагом codeLocked)
-     * ============================================================ */
     @GetMapping("/permissions")
     public ResponseEntity<?> getAllPermissions() {
         List<Map<String, Object>> result = permissionRepository.findAll().stream().map(p -> {
@@ -604,9 +612,6 @@ public class AdminController {
         return ResponseEntity.ok(result);
     }
 
-    /* ============================================================
-     * DEPARTMENTS
-     * ============================================================ */
     @PostMapping("/departments")
     public ResponseEntity<?> createDepartment(@RequestBody Map<String, Object> b) {
         Department d = new Department();
@@ -645,9 +650,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Подразделение удалено полностью"));
     }
 
-    /* ============================================================
-     * SECTORS
-     * ============================================================ */
     @PostMapping("/sectors")
     public ResponseEntity<?> createSector(@RequestBody Map<String, Object> b) {
         Sector s = new Sector();
@@ -687,9 +689,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Сектор удалён полностью"));
     }
 
-    /* ============================================================
-     * NOMENCLATURES (cases)
-     * ============================================================ */
     @PostMapping("/nomenclatures")
     @Transactional
     public ResponseEntity<?> createNomenclature(@RequestBody Map<String, Object> b) {
@@ -806,9 +805,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Номенклатура удалена полностью"));
     }
 
-    /* ============================================================
-     * DOC CATEGORIES
-     * ============================================================ */
     @PostMapping("/doc-categories")
     public ResponseEntity<?> createDocCategory(@RequestBody Map<String, Object> b) {
         DocCategory c = new DocCategory();
@@ -857,9 +853,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Категория удалена полностью"));
     }
 
-    /* ============================================================
-     * DOC TYPES
-     * ============================================================ */
     @PostMapping("/doc-types")
     public ResponseEntity<?> createDocType(@RequestBody Map<String, Object> b) {
         if (b.get("categoryId") == null) {
@@ -902,9 +895,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Тип документа удалён полностью"));
     }
 
-    /* ============================================================
-     * DOC ACTIONS
-     * ============================================================ */
     @PostMapping("/doc-actions")
     public ResponseEntity<?> createDocAction(@RequestBody Map<String, Object> b) {
         DocAction a = new DocAction();
@@ -949,9 +939,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Действие удалено полностью"));
     }
 
-    /* ============================================================
-     * ROUTE STAGES
-     * ============================================================ */
     @PostMapping("/route-stages")
     public ResponseEntity<?> createRouteStage(@RequestBody Map<String, Object> b) {
         RouteStage s = new RouteStage();
@@ -994,9 +981,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Этап удалён полностью"));
     }
 
-    /* ============================================================
-     * BASE ROLES
-     * ============================================================ */
     @PostMapping("/base-roles")
     public ResponseEntity<?> createBaseRole(@RequestBody Map<String, Object> b) {
         BaseRole r = new BaseRole();
@@ -1037,9 +1021,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Роль удалена полностью"));
     }
 
-    /* ============================================================
-     * POSITIONS
-     * ============================================================ */
     @PostMapping("/positions")
     public ResponseEntity<?> createPosition(@RequestBody Map<String, Object> b) {
         Position p = new Position();
@@ -1082,9 +1063,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Должность удалена полностью"));
     }
 
-    /* ============================================================
-     * PERMISSIONS
-     * ============================================================ */
     @PostMapping("/permissions/create")
     public ResponseEntity<?> createPermission(@RequestBody Map<String, Object> b) {
         Permission p = new Permission();
@@ -1129,9 +1107,6 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("message", "Полномочие удалено полностью"));
     }
 
-    /* ============================================================
-     * UTIL
-     * ============================================================ */
     private static Long asLong(Object o) {
         if (o == null) return null;
         if (o instanceof Number n) return n.longValue();

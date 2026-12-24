@@ -248,6 +248,8 @@
             filterNomenclatures();
 
         } catch (e) {
+            var catSelect = document.getElementById('categoryId');
+            if (catSelect) catSelect.innerHTML = '<option value="">— Ошибка загрузки —</option>';
             showAlert('Ошибка', 'Не удалось загрузить справочники: ' + e.message);
         }
     });
@@ -330,21 +332,21 @@
             showAlert('Ошибка', e.message);
         }
     }
-    function goBackOrHome() {
-    var sameOriginReferrer = false;
-    try {
-        if (document.referrer) {
-            sameOriginReferrer = (new URL(document.referrer)).origin === location.origin;
-        }
-    } catch (e) { /* ignore */ }
 
-    if (sameOriginReferrer && window.history.length > 1) {
-        window.history.back();
-    } else {
-        window.location.replace('/main');
+    function goBackOrHome() {
+        var sameOriginReferrer = false;
+        try {
+            if (document.referrer) {
+                sameOriginReferrer = (new URL(document.referrer)).origin === location.origin;
+            }
+        } catch (e) { /* ignore */ }
+
+        if (sameOriginReferrer && window.history.length > 1) {
+            window.history.back();
+        } else {
+            window.location.replace('/main');
+        }
     }
-}
-}
 </script>
 </body>
 </html>

@@ -126,7 +126,44 @@ function logout() {
     localStorage.removeItem('roleCode');
     localStorage.removeItem('role');
     localStorage.removeItem('departmentId');
+    try {
+        localStorage.removeItem('currentSection');
+        localStorage.removeItem('currentRefType');
+        localStorage.removeItem('currentPermissionMode');
+    } catch (e) {}
     window.location.replace('/login');
+}
+
+function saveCurrentSection() {
+    if (!currentSection) return;
+    try {
+        localStorage.setItem('currentSection', JSON.stringify(currentSection));
+        if (currentSection.type === 'admin' && currentSection.code === 'REFERENCE') {
+            localStorage.setItem('currentRefType', currentRefType);
+        }
+        if (currentSection.type === 'admin' && currentSection.code === 'PERMISSIONS') {
+            localStorage.setItem('currentPermissionMode', currentPermissionMode);
+        }
+    } catch (e) { /* ignore */ }
+}
+
+function restoreSavedSection() {
+    try {
+        var raw = localStorage.getItem('currentSection');
+        if (!raw) return null;
+        var parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.type !== 'string' || typeof parsed.code !== 'string') return null;
+
+        // Раздел администрирования доступен только админу
+        if (parsed.type === 'admin' && !isAdmin) return null;
+
+        var knownTypes = ['task', 'incoming', 'outgoing', 'favorite', 'notifications', 'doc', 'admin'];
+        if (knownTypes.indexOf(parsed.type) === -1) return null;
+
+        return parsed;
+    } catch (e) {
+        return null;
+    }
 }
 
 function shortName(u) {
@@ -595,6 +632,7 @@ function applyNotifFilters() {
 
 async function loadSection(section) {
     currentSection = section;
+    saveCurrentSection();
     currentData = [];
     activeFilters = {};
     sortConfig = { key: null, direction: 'asc' };
@@ -811,11 +849,24 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     await loadCategories();
     await loadFavorites();
+
+    try {
+        var savedRefType = localStorage.getItem('currentRefType');
+        if (savedRefType && REF_TYPES.some(function (r) { return r.code === savedRefType; })) {
+            currentRefType = savedRefType;
+        }
+        var savedPermMode = localStorage.getItem('currentPermissionMode');
+        if (savedPermMode === 'users' || savedPermMode === 'positions') {
+            currentPermissionMode = savedPermMode;
+        }
+    } catch (e) {}
+
     renderSidebar();
 
-    var defaultSection = isAdmin
+    var saved = restoreSavedSection();
+    var defaultSection = saved || (isAdmin
         ? { type: 'admin', code: 'REFERENCE' }
-        : { type: 'incoming', code: 'TASKS' };
+        : { type: 'incoming', code: 'TASKS' });
 
     loadSection(defaultSection);
 

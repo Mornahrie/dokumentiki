@@ -146,8 +146,12 @@ h1, h2, h3, h4, p { margin-top: 0; }
   transition: all 0.2s ease;
 }
 .nav-group__title:hover, .nav-group__title:active {
-  background: var(--magenta);
-  color: var(--text-white);
+  background: var(--bg-pink-light) !important;
+  color: var(--magenta) !important;
+}
+.nav-group__title:hover span,
+.nav-group__title:active span {
+  color: var(--magenta) !important;
 }
 .nav-group__items { display: flex; flex-direction: column; margin-top: 4px; gap: 4px; }
 .nav-item {
@@ -157,8 +161,8 @@ h1, h2, h3, h4, p { margin-top: 0; }
   transition: all 0.2s ease;
 }
 .nav-item:hover, .nav-item:active {
-  background: var(--magenta);
-  color: var(--text-white);
+  background: var(--bg-pink-light) !important;
+  color: var(--magenta) !important;
 }
 .nav-item--active {
   background: var(--bg-milk) !important;
