@@ -163,7 +163,8 @@ public class DocumentController {
         boolean canEdit = computeCanEdit(user, doc);
         boolean isAuthor = doc.getAuthor() != null
                 && doc.getAuthor().getUserId().equals(userId);
-        boolean isAdmin = "ADMIN".equals(user.getBaseRole().getCode());
+        boolean isAdmin = user.getBaseRole() != null
+                && "ADMIN".equals(user.getBaseRole().getCode());
 
         boolean canAddFile = (isAuthor || isAdmin)
                 && !Set.of("COMPLETED", "ARCHIVED").contains(doc.getStatus());
@@ -179,6 +180,7 @@ public class DocumentController {
         response.put("isInRoute", isUserInRoute(userId, id));
         return ResponseEntity.ok(response);
     }
+
 
     @GetMapping("/search")
     @Transactional(readOnly = true)
@@ -394,8 +396,10 @@ public class DocumentController {
         User user = userRepository.findById(userId).orElseThrow();
         Document doc = documentRepository.findById(id).orElseThrow();
 
-        boolean isAuthor = doc.getAuthor().getUserId().equals(userId);
-        boolean isAdmin = "ADMIN".equals(user.getBaseRole().getCode());
+        boolean isAuthor = doc.getAuthor() != null
+                && doc.getAuthor().getUserId().equals(userId);
+        boolean isAdmin = user.getBaseRole() != null
+                && "ADMIN".equals(user.getBaseRole().getCode());
         if (!isAuthor && !isAdmin) {
             return ResponseEntity.status(403)
                     .body(Map.of("error", "Нет прав на редактирование. Вы не автор и не администратор."));
@@ -405,7 +409,15 @@ public class DocumentController {
                     .body(Map.of("error", "Редактирование возможно только в черновике или на доработке"));
         }
 
-        if (body.containsKey("content")) doc.setContent((String) body.get("content"));
+        if (body.containsKey("title") && body.get("title") != null) {
+            String newTitle = body.get("title").toString().trim();
+            if (!newTitle.isEmpty()) {
+                doc.setTitle(newTitle);
+            }
+        }
+        if (body.containsKey("content")) {
+            doc.setContent((String) body.get("content"));
+        }
 
         DocCategory newCategory = doc.getCategory();
         DocType newType = doc.getDocumentType();
@@ -438,7 +450,8 @@ public class DocumentController {
             if (nomCase == null) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Номенклатура не найдена"));
             }
-            if (nomCase.getNomenclature() == null || nomCase.getNomenclature().getDepartment() == null
+            if (nomCase.getNomenclature() == null
+                    || nomCase.getNomenclature().getDepartment() == null
                     || !nomCase.getNomenclature().getDepartment().getDepartmentId()
                     .equals(user.getDepartment().getDepartmentId())) {
                 return ResponseEntity.badRequest()
@@ -1378,8 +1391,10 @@ public class DocumentController {
 
     private boolean computeCanEdit(User user, Document doc) {
         if (!EDITABLE_DOC_STATUSES.contains(doc.getStatus())) return false;
-        boolean isAuthor = doc.getAuthor() != null && doc.getAuthor().getUserId().equals(user.getUserId());
-        boolean isAdmin = "ADMIN".equals(user.getBaseRole().getCode());
+        boolean isAuthor = doc.getAuthor() != null
+                && doc.getAuthor().getUserId().equals(user.getUserId());
+        boolean isAdmin = user.getBaseRole() != null
+                && "ADMIN".equals(user.getBaseRole().getCode());
         return isAuthor || isAdmin;
     }
 

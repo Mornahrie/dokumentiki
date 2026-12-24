@@ -776,11 +776,13 @@ async function saveDocChanges() {
         });
         if (!resp.ok) {
             var err = await resp.json().catch(function () { return {}; });
-            throw new Error(err.error || 'Ошибка сохранения документа');
+            throw new Error(err.error || 'Ошибка сохранения');
         }
         showAlert('Успех', 'Документ сохранён');
-        openDocumentView(currentDocId);
-    } catch (e) { showAlert('Ошибка', e.message); }
+        await openDocumentView(currentDocId);
+    } catch (e) {
+        showAlert('Ошибка', e.message);
+    }
 }
 
 function addFileVersion() {
